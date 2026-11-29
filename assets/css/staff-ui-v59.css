@@ -1,0 +1,83 @@
+/* Bridge Wonder V59 — shared staff typography and accessible workspace controls.
+ * Scoped to staff pages; does not change authentication, permissions or business rules.
+ */
+:root {
+  --bw59-font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  --bw59-text: #203b33;
+  --bw59-muted: #526960;
+  --bw59-focus: #286c58;
+  --bw59-line: #d9e5de;
+}
+body {font-family:var(--bw59-font);font-size:15px;line-height:1.6;letter-spacing:-.012em;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;}
+body[data-section],#workspace,#loginScreen {font-family:var(--bw59-font);}
+button,input,select,textarea,.bw57-nav,#bw27-server-status,.doc-preview-brand small {font-family:var(--bw59-font);}
+:where(h1,h2,h3,h4) {word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty;}
+#loginScreen .bw40-intro-content h1 {font-weight:770;letter-spacing:-.045em;line-height:1.23;}
+#loginScreen .bw40-login-panel .login-card h2 {font-weight:750;letter-spacing:-.04em;line-height:1.3;}
+#loginScreen .bw40-login-panel .login-card .help {color:var(--bw59-muted);line-height:1.65;}
+#loginScreen .bw40-login-panel .login-card form label,.auth-form label {font-size:14px;font-weight:650;color:#324d43;}
+#loginScreen .bw40-login-panel .login-card input:not([type=checkbox]),.auth-form input {font-size:15px;min-height:48px;}
+#loginScreen .bw40-login-panel .login-card input.otp {font-size:20px;}
+#loginScreen .bw40-login-panel .login-card button[type=submit],.auth-form .btn {font-size:15px;font-weight:700;min-height:48px;}
+#loginScreen .bw40-login-panel .bw23-legal,#loginScreen .bw40-login-panel .login-note {font-size:12px;line-height:1.65;color:var(--bw59-muted);}
+#loginScreen .bw40-login-panel #bw27-server-status {font-size:13px;line-height:1.6;}
+#loginScreen .bw40-login-panel .login-card .inline-link {font-size:13px;min-height:36px;}
+#loginScreen .bw40-login-panel .bw59-password-wrap {position:relative;min-width:0;}
+.bw59-password-wrap {position:relative;display:block;min-width:0;}
+.bw59-password-wrap input {width:100%;padding-right:76px!important;}
+.bw59-password-wrap .bw59-password-toggle {position:absolute;right:5px;top:50%;transform:translateY(-50%);min-width:58px;min-height:38px;padding:6px 8px;border:1px solid transparent;border-radius:7px;background:#f0f6f3;color:#285746;font-size:13px;font-weight:650;line-height:1.25;cursor:pointer;}
+.bw59-password-wrap .bw59-password-toggle:hover,.bw59-password-wrap .bw59-password-toggle[aria-pressed=true] {background:#e1efe7;border-color:#c8ded1;}
+.bw59-caps {margin:5px 0 0;font-size:12px;color:#845324;line-height:1.5;}
+.bw59-caps[hidden] {display:none!important;}
+#workspace.bw33-ready .page-title {font-weight:750;letter-spacing:-.035em;line-height:1.32;}
+#workspace.bw33-ready .page-description {font-size:14px;line-height:1.7;color:var(--bw59-muted);}
+#workspace.bw33-ready .panel h3 {font-size:17px;font-weight:700;letter-spacing:-.025em;}
+#workspace.bw33-ready .panel-desc {font-size:13px;color:var(--bw59-muted);line-height:1.65;}
+#workspace.bw33-ready .metric .metric-name {font-size:13px;color:var(--bw59-muted);}
+#workspace .metric-value,.bw56-metric strong,.bw58-card strong,.bw55-preview strong,.amount {font-variant-numeric:tabular-nums;letter-spacing:-.025em;overflow-wrap:anywhere;white-space:normal;}
+#workspace.bw33-ready .data-table,.bw56-table {font-size:13px;font-variant-numeric:tabular-nums;}
+#workspace.bw33-ready .data-table th,.bw56-table th {font-size:12px;font-weight:650;color:#486156;}
+#workspace.bw33-ready .data-table td {line-height:1.55;}
+#workspace .table-scroll,#workspace .bw49-table-scroll,.bw56-table-scroll {max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;}
+#workspace.bw33-ready .content :is(input,select,textarea),body[data-section] #editor :is(input,select,textarea),body[data-section] .search-row :is(input,select) {font-size:14px;max-width:100%;min-width:0;}
+#workspace.bw33-ready .content label,body[data-section] #editor .field label {font-size:13px;font-weight:650;line-height:1.5;}
+#workspace.bw33-ready .content .btn,body[data-section] .btn {font-weight:650;}
+#workspace.bw33-ready .empty,body[data-section] .empty {color:var(--bw59-muted);line-height:1.65;}
+#workspace .bw57-nav,body > .bw57-nav {font-family:var(--bw59-font);font-size:14px;}
+.bw57-nav .bw57-nav-home,.bw57-nav .bw57-nav-group summary {font-weight:650;min-height:39px;line-height:1.5;}
+.bw57-nav-list a {font-size:14px;min-height:40px;display:flex;align-items:center;line-height:1.45;overflow-wrap:anywhere;}
+.bw57-nav .bw57-nav-group:has(a[aria-current=page]) > summary {border-color:#8db8a5;background:#e6f3eb;color:#205646;}
+.bw57-nav .bw57-nav-list a[aria-current=page] {font-weight:750;box-shadow:inset 3px 0 #286c58;}
+.bw57-nav .bw57-nav-list {overscroll-behavior:contain;scrollbar-width:thin;}
+body[data-section] .page-head h1,.bw55-lead h1,.bw56-hero h1,.bw58-hero h1 {font-weight:750;letter-spacing:-.035em;line-height:1.3;}
+body[data-section] .entry-heading h3 {font-size:16px;line-height:1.45;font-weight:680;}
+body[data-section] .excerpt {line-height:1.65;}
+body[data-section] .entry-foot {font-size:12px;}
+.bw55-row,.bw56-card p,.bw56-note,.bw58-card p {font-size:13px;line-height:1.65;}
+.bw56-field>span,.bw56-metric span {font-size:13px;line-height:1.5;}
+.bw56-metric {min-width:0;}
+.bw56-field :is(input,select),.bw55-columns input {font-variant-numeric:tabular-nums;}
+.bw55-notice,.bw56-notice,.bw58-notice {overflow-wrap:anywhere;}
+#loginScreen :is(a,button,input,select,textarea,summary):focus-visible,#workspace :is(a,button,input,select,textarea,summary):focus-visible,body > :is(header,nav,main,section) :is(a,button,input,select,textarea,summary):focus-visible {outline:2px solid var(--bw59-focus)!important;outline-offset:3px;}
+@media(max-width:850px) {
+  #loginScreen .bw40-login-panel .login-card input:not([type=checkbox]),#workspace.bw33-ready .content :is(input:not([type=checkbox]):not([type=radio]),textarea,select),body[data-section] #editor :is(input,textarea,select),body[data-section] .search-row :is(input,select),.auth-form input,.bw55-columns input,.bw56-field :is(input,select),.bw58-search input {font-size:16px;}
+  .bw57-nav .bw57-nav-home,.bw57-nav .bw57-nav-group summary {min-height:44px;white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;}
+  .bw57-nav .bw57-nav-list a {min-height:44px;}
+  .bw56-actions .btn,.bw55-actions .btn,.bw58-search .btn,body[data-section] .form-actions .btn {min-height:44px;}
+  .auth-card .btn {min-height:46px;}
+}
+@media(max-width:540px) {
+  #loginScreen .bw40-intro-content h1 {font-size:29px;line-height:1.23;}
+  #loginScreen .bw40-intro-content>p {font-size:14px;}
+  #loginScreen .bw40-login-panel .login-card h2 {font-size:24px;}
+  .bw57-nav .bw57-nav-home,.bw57-nav .bw57-nav-group summary {font-size:13px;gap:3px;line-height:1.4;padding:8px 6px;}
+  .bw57-nav-group summary::after {flex-shrink:0;}
+  .bw57-nav-list a {font-size:13px;}
+  .bw56-metric strong {font-size:clamp(16px,4.5vw,20px);line-height:1.35;}
+  .bw56-metric span {font-size:12px;}
+  body[data-section] .search-row input {min-width:0;}
+  .bw58-card p {font-size:12px;}
+  .top-actions a,.top-actions button {min-height:44px;}
+}
+@media(prefers-reduced-motion:reduce) {html{scroll-behavior:auto;} .bw59-password-toggle{transition:none;}}
+@media print {.bw59-password-toggle,.bw59-caps,.bw59-email-back{display:none!important;}}
