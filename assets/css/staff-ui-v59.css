@@ -27,7 +27,8 @@ button,input,select,textarea,.bw57-nav,#bw27-server-status,.doc-preview-brand sm
 .bw59-password-wrap input {width:100%;padding-right:76px!important;}
 .bw59-password-wrap .bw59-password-toggle {position:absolute;right:5px;top:50%;transform:translateY(-50%);min-width:58px;min-height:38px;padding:6px 8px;border:1px solid transparent;border-radius:7px;background:#f0f6f3;color:#285746;font-size:13px;font-weight:650;line-height:1.25;cursor:pointer;}
 .bw59-password-wrap .bw59-password-toggle:hover,.bw59-password-wrap .bw59-password-toggle[aria-pressed=true] {background:#e1efe7;border-color:#c8ded1;}
-.bw59-caps {margin:5px 0 0;font-size:12px;color:#845324;line-height:1.5;}
+.bw59-auth-field {display:grid;gap:5px;min-width:0;}
+.bw59-caps {display:block;margin:5px 0 0;font-size:12px;color:#845324;line-height:1.5;}
 .bw59-caps[hidden] {display:none!important;}
 #workspace.bw33-ready .page-title {font-weight:750;letter-spacing:-.035em;line-height:1.32;}
 #workspace.bw33-ready .page-description {font-size:14px;line-height:1.7;color:var(--bw59-muted);}
