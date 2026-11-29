@@ -6,7 +6,17 @@
     if(!input||input.type!=='password'||input.closest('.bw59-password-wrap'))return;
     const wrap=document.createElement('span');
     wrap.className='bw59-password-wrap';
-    input.before(wrap);
+    // A standalone editor wraps the field in a label. Keep the button outside
+    // that label while preserving its accessible association with the input.
+    const parent=input.parentElement;
+    if(parent.tagName==='LABEL'){
+      const field=document.createElement('div');
+      field.className='bw59-auth-field';
+      parent.before(field);
+      field.append(parent);
+      parent.htmlFor=id;
+      field.append(wrap);
+    }else input.before(wrap);
     wrap.append(input);
     const toggle=document.createElement('button');
     toggle.type='button';
@@ -28,6 +38,7 @@
       toggle.textContent=visible?'숨기기':'보기';
     }
     function reset(){show(false);caps.hidden=true;}
+    toggle.addEventListener('mousedown',event=>{if(document.activeElement===input)event.preventDefault();});
     toggle.addEventListener('click',()=>show(input.type==='password'));
     function checkCaps(event){
       if(typeof event.getModifierState==='function')caps.hidden=!event.getModifierState('CapsLock');
