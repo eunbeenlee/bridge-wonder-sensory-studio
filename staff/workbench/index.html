@@ -16,6 +16,10 @@ body{background:#f5f8f7;color:#223c34}.bw58-page{max-width:1250px;margin:auto;pa
 <script src="../../assets/js/staff-google-bridge.js?v=41.0.0" defer></script>
 <script src="../../assets/js/staff-workspace-v57.js?v=57.0.0&amp;rev=58.0.0" defer></script>
 <script src="../../assets/js/staff-workbench-v58.js?v=58.0.0" defer></script>
+
+  <!-- V59: variable font loads without blocking the initial staff screen. -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="../../assets/css/staff-ui-v59.css?v=59.0.0">
 </head><body>
 <header class="top"><div class="top-inner"><a href="../" class="brand"><img src="../../assets/img/bridge-wonder-logo.png" width="65" height="45" alt="" decoding="async"><span>BRIDGE WONDER<small>STUDIO WORKSPACE</small></span></a><div class="top-actions"><a href="../">직원 홈</a><button id="bw58Logout" class="text-btn" type="button" hidden>로그아웃</button></div></div></header>
 <nav id="bw57WorkspaceNav" class="bw57-nav" aria-label="업무 바로가기" hidden></nav>
@@ -30,4 +34,6 @@ body{background:#f5f8f7;color:#223c34}.bw58-page{max-width:1250px;margin:auto;pa
 <h3>기한 지난 항목 · 앞으로 7일</h3><div id="bw58Due"></div></section>
 <section class="bw58-section bw58-panel"><div class="bw58-head"><div><h2>업무 찾기</h2><p>업무 이름을 검색하면 해당 화면으로 바로 갈 수 있어요.</p></div></div><div class="bw58-search"><input id="bw58Search" type="search" placeholder="예: 수업안, 정원, 급여, 상담" aria-label="업무 검색" maxlength="80"><button id="bw58Clear" class="btn btn-outline" type="button">검색 초기화</button></div><div id="bw58Links" class="bw58-links"></div></section>
 <p class="bw58-foot">이 화면은 읽기 전용 집계이며 개인 정보·결제 내역·메모를 반환하지 않습니다. 5,000개 행을 넘는 대장, 미설치 대장, 열 구조 오류는 0건 대신 별도 상태로 표시합니다. 변경은 각 원래 업무 화면에서 진행하세요.</p>
-</section></main></body></html>
+</section></main>
+<script src="../../assets/js/staff-ui-v59.js?v=59.0.0" defer></script>
+</body></html>
