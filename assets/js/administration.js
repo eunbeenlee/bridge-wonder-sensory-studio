@@ -543,24 +543,34 @@
       const rows=await call('staffListOperations',state.token);if(state.page!=='operations')return;
       const groups=[...new Set(rows.map(x=>x.category))];
       const statusOptions=['미확인','진행중','완료','보완필요'];
-      const completed=rows.filter(x=>x.status==='완료').length;
+      const completed=rows.filter(x=>x.status==='완료').length,editable=bw24Can('operations','write'),env=bw61Env('operations');
+      const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+      const overdue=x=>x.status!=='완료'&&/^20\d{2}-\d{2}-\d{2}$/.test(String(x.due||''))&&String(x.due)<today;
+      let applied={category:'',status:'all',search:''},saving=0;
+      const getRow=x=>Object.fromEntries(['status','due','person','evidence'].map(k=>[k,document.getElementById('op-'+k+'-'+x.code)?.value??String(x[k]||'')]));
+      const unsaved=()=>rows.some(x=>document.getElementById('op-status-'+x.code)&&Object.entries(getRow(x)).some(([k,v])=>v!==String(x[k]||'')));
+      const guarded=()=>saving?'점검 기록을 저장 중입니다. 이동할까요?':unsaved()?'저장하지 않은 점검 변경사항이 있습니다. 이동할까요?':'';
+      const rank=x=>overdue(x)?0:x.status!=='완료'?1:2;
       $('pageBody').innerHTML=head('시설·운영 점검','개원 준비 사항과 시설 점검 내역을 확인하세요. 기관마다 확인할 사항이 다를 수 있습니다.')+
-      `<div class="metric-grid"><article class="metric"><div class="metric-name">점검 항목</div><div class="metric-value">${rows.length}</div></article><article class="metric"><div class="metric-name">완료</div><div class="metric-value">${completed}</div></article><article class="metric"><div class="metric-name">확인 필요</div><div class="metric-value">${rows.length-completed}</div></article></div>`+
-      panel('항목별 진행 상태','관련 서류는 전용 문서함에 보관하고, 이곳에는 파일명이나 보관 위치만 기록해 주세요.',`<div class="toolbar"><select id="opsCategory" aria-label="운영 점검 분야"><option value="">전체 분야</option>${groups.map(c=>`<option>${h(c)}</option>`).join('')}</select><span class="pill">이 목록에는 기존 학원용 항목도 포함되어 있습니다.</span></div><div id="opsRows"></div>`)+
+      `<div class="metric-grid"><article class="metric"><div class="metric-name">점검 항목</div><div class="metric-value">${rows.length}</div></article><article class="metric"><div class="metric-name">완료</div><div class="metric-value" id="bw61OpsCompleted">${completed}</div></article><article class="metric"><div class="metric-name">확인 필요</div><div class="metric-value" id="bw61OpsPending">${rows.length-completed}</div></article></div>`+
+      panel('항목별 진행 상태','관련 서류는 전용 문서함에 보관하고, 이곳에는 파일명이나 보관 위치만 기록해 주세요.',`<div class="toolbar"><select id="opsCategory" aria-label="운영 점검 분야"><option value="">전체 분야</option>${groups.map(c=>`<option>${h(c)}</option>`).join('')}</select><select id="bw61OpsStatus" aria-label="점검 상태"><option value="all">전체 상태</option><option value="pending">미완료</option><option value="overdue">기한 경과</option><option value="done">완료</option></select><input type="search" id="bw61OpsSearch" aria-label="점검 항목 검색" placeholder="항목·담당자 검색"><button type="button" id="bw61OpsApply" class="btn btn-outline btn-small">검색 적용</button></div><p id="bw61OpsCount" class="bw61-note" role="status"></p><div id="opsRows"></div>`)+
       `<p class="footnote">기존 학원용 항목은 적용 여부를 먼저 확인하세요. 관계기관의 답변이나 증빙이 있는 항목만 완료로 표시합니다.</p>`;
       const draw=()=>{
-        const selected=$('opsCategory').value,arr=rows.filter(x=>!selected||x.category===selected);
-        $('opsRows').innerHTML=`<div class="ops-card-grid">${arr.map(x=>`<article class="ops-task-card"><div class="row space-between"><small class="pill">${h(x.category)} · ${h(x.kind)}</small><small class="muted">${h(x.code)}</small></div><h4>${h(x.title)}</h4><div class="fields"><div class="form-item"><label for="op-status-${h(x.code)}">진행 상태</label><select id="op-status-${h(x.code)}" data-op-status="${h(x.code)}">${statusOptions.map(s=>`<option ${s===x.status?'selected':''}>${s}</option>`).join('')}</select></div><div class="form-item"><label for="op-due-${h(x.code)}">확인 예정일</label><input id="op-due-${h(x.code)}" type="date" data-op-due="${h(x.code)}" value="${h(x.due||'')}"></div><div class="form-item"><label for="op-person-${h(x.code)}">담당자</label><input id="op-person-${h(x.code)}" data-op-person="${h(x.code)}" maxlength="60" placeholder="담당자" value="${h(x.person||'')}"></div><div class="form-item"><label for="op-evidence-${h(x.code)}">증빙 참조</label><input id="op-evidence-${h(x.code)}" data-op-evidence="${h(x.code)}" maxlength="180" placeholder="비공개 Drive 자료 위치" value="${h(x.evidence||'')}"></div></div><div class="row space-between"><small class="muted">${x.updated?'최종 수정 '+h(x.updated):'아직 수정 이력이 없습니다.'}</small><button class="btn btn-outline btn-small" data-op-save="${h(x.code)}">저장</button></div></article>`).join('')}</div>`;
+        const {category,status,search}=applied,arr=rows.filter(x=>(!category||x.category===category)&&(status==='all'||(status==='pending'&&x.status!=='완료')||(status==='overdue'&&overdue(x))||(status==='done'&&x.status==='완료'))&&(!search||[x.title,x.category,x.person,x.code].join(' ').toLowerCase().includes(search))).sort((a,b)=>rank(a)-rank(b)||String(a.due||'9999').localeCompare(String(b.due||'9999')));
+        $('bw61OpsCount').textContent='표시 '+arr.length+' / '+rows.length+'개 · 기한 경과 '+rows.filter(overdue).length+'개';
+        $('opsRows').innerHTML=`<div class="ops-card-grid">${arr.map(x=>`<article class="ops-task-card"><div class="row space-between"><small class="pill">${h(x.category)} · ${h(x.kind)}</small><small class="muted">${h(x.code)}</small></div><h4>${h(x.title)}</h4>${overdue(x)?'<p class="warning">확인 기한 경과</p>':''}<div class="fields"><div class="form-item"><label for="op-status-${h(x.code)}">진행 상태</label><select id="op-status-${h(x.code)}" data-op-status="${h(x.code)}">${statusOptions.map(s=>`<option ${s===x.status?'selected':''}>${s}</option>`).join('')}</select></div><div class="form-item"><label for="op-due-${h(x.code)}">확인 예정일</label><input id="op-due-${h(x.code)}" type="date" data-op-due="${h(x.code)}" value="${h(x.due||'')}"></div><div class="form-item"><label for="op-person-${h(x.code)}">담당자</label><input id="op-person-${h(x.code)}" data-op-person="${h(x.code)}" maxlength="60" placeholder="담당자" value="${h(x.person||'')}"></div><div class="form-item"><label for="op-evidence-${h(x.code)}">증빙 참조</label><input id="op-evidence-${h(x.code)}" data-op-evidence="${h(x.code)}" maxlength="180" placeholder="비공개 Drive 자료 위치" value="${h(x.evidence||'')}"></div></div><div class="row space-between"><small class="muted">${x.updated?'최종 수정 '+h(x.updated):'아직 수정 이력이 없습니다.'}</small><button class="btn btn-outline btn-small" data-op-save="${h(x.code)}" ${editable?'':'disabled'}>저장</button></div></article>`).join('')}</div>`;
         $('opsRows').querySelectorAll('[data-op-save]').forEach(btn=>btn.onclick=async()=>{
-          const code=btn.dataset.opSave;btn.disabled=true;try{
-            await call('staffSaveOperation',state.token,{code,status:field(`[data-op-status="${code}"]`).value,due:field(`[data-op-due="${code}"]`).value,person:field(`[data-op-person="${code}"]`).value,evidence:field(`[data-op-evidence="${code}"]`).value});
+          if(!editable||!env.active())return;const code=btn.dataset.opSave,row=rows.find(x=>x.code===code);if(!row)return;const payload=getRow(row);btn.disabled=true;saving++;try{
+            await env.request('staffSaveOperation',{code,...payload});if(!env.active())return;Object.assign(row,payload);
+            const done=rows.filter(x=>x.status==='완료').length;$('bw61OpsCompleted').textContent=String(done);$('bw61OpsPending').textContent=String(rows.length-done);
+            $('bw61OpsCount').textContent='표시 '+$('opsRows').querySelectorAll('.ops-task-card').length+' / '+rows.length+'개 · 기한 경과 '+rows.filter(overdue).length+'개 (필터 재적용 시 갱신)';
             toast('점검 상태를 저장했습니다.');
-          }catch(e){toast(e.message,true);}finally{btn.disabled=false;}
+          }catch(e){if(env.active())toast(e.message,true);}finally{saving--;btn.disabled=!editable;}
         });
       };
-      // CSS selector helper is local and does not collide with id-oriented $().
-      function field(selector){return document.querySelector(selector)}
-      document.getElementById('opsCategory').onchange=draw;draw();
+      function apply(){if(saving||unsaved()&&!window.confirm('저장하지 않은 점검 내용을 버리고 필터를 적용할까요?')){$('opsCategory').value=applied.category;$('bw61OpsStatus').value=applied.status;$('bw61OpsSearch').value=applied.search;return}applied={category:$('opsCategory').value,status:$('bw61OpsStatus').value,search:$('bw61OpsSearch').value.trim().toLowerCase()};draw();}
+      $('opsCategory').onchange=apply;$('bw61OpsStatus').onchange=apply;$('bw61OpsApply').onclick=apply;$('bw61OpsSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();apply()}});
+      draw();window.BW57Workspace?.setGuard(guarded);
     }
     async function renderTuition(){
       const d=await call('staffListTuition',state.token);if(state.page!=='tuition')return;
