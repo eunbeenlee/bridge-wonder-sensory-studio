@@ -15,7 +15,7 @@
   planning:{title:'운영 손익 계획',module:'finance',url:'planning/',roles:['owner']}
  };
  const states={missing:'대장 미설치',schema:'열 구성 확인',oversize:'집계 범위 초과',error:'조회 확인 필요',empty:'아직 점검 항목 없음'};
- let token='',user=null,loading=false,generation=0;
+ let token='',user=null,loading=false,generation=0,filter='all';
  function node(tag,text,klass){
    const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(klass)el.className=klass;return el;
  }
@@ -59,6 +59,8 @@
    const def=definitions[key],el=node('article',undefined,'bw58-card');
    const data=block?.state==='ready'&&block.metrics?describe(key,block.metrics):null;
    el.dataset.warning=data?.warning||!data?'1':'0';
+   el.dataset.state=!data?'unknown':data.warning?'attention':'clear';
+   el.append(node('span',!data?'대장 확인 필요':data.warning?'확인할 기록 있음':'조회상 특이사항 없음','bw61-card-state'));
    el.append(node('h3',def.title),node('strong',data?data.main:'—'),node('p',data?data.detail:(states[block?.state]||'연결 또는 권한 확인이 필요합니다.')));
    const link=node('a','업무 열기');link.href='/staff/'+def.url;el.appendChild(link);
    return el;
@@ -84,10 +86,12 @@
  function draw(result){
    const root=$('bw58Cards');root.replaceChildren();
    const blocks=new Map((Array.isArray(result?.blocks)?result.blocks:[]).filter(b=>b&&Object.prototype.hasOwnProperty.call(definitions,b.key)).map(b=>[b.key,b]));
-   for(const [key,def] of Object.entries(definitions))if(can(def)&&blocks.has(key))root.appendChild(card(key,blocks.get(key)));
+   const cards=[];for(const [key,def] of Object.entries(definitions))if(can(def)&&blocks.has(key))cards.push(card(key,blocks.get(key)));
+   const priority={attention:0,unknown:1,clear:2};cards.sort((a,b)=>priority[a.dataset.state]-priority[b.dataset.state]);root.append(...cards);applyFilter();
    if(!root.children.length)root.appendChild(node('p','현재 권한으로 집계할 수 있는 업무가 없습니다. 아래 업무 찾기를 이용하세요.'));
    readiness(blocks.get('operations'));
  }
+ function applyFilter(){const cards=Array.from($('bw58Cards').querySelectorAll('.bw58-card'));let visible=0;for(const card of cards){card.hidden=filter!=='all'&&card.dataset.state!==filter;if(!card.hidden)visible++;}const bar=$('bw61SnapshotFilters');if(bar){bar.hidden=!cards.length;for(const b of bar.querySelectorAll('button')){b.setAttribute('aria-pressed',String(b.dataset.filter===filter));const count=b.dataset.filter==='all'?cards.length:cards.filter(c=>c.dataset.state===b.dataset.filter).length;b.textContent=b.dataset.label+' '+count;}}const empty=$('bw61SnapshotEmpty');if(empty)empty.hidden=!cards.length||visible>0;}
  function drawLinks(){
    const root=$('bw58Links'),q=$('bw58Search').value.trim().toLowerCase();root.replaceChildren();
    const links=window.BW57Workspace?.links?.()||[];
@@ -108,7 +112,7 @@
    generation++;token='';user=null;loading=false;
    $('bw58Workspace').hidden=true;$('bw58Access').hidden=false;$('bw58Logout').hidden=true;
    $('bw58Cards').replaceChildren();$('bw58Due').replaceChildren();$('bw58ReadinessStats').replaceChildren();
-   $('bw58Links').replaceChildren();$('bw58Date').textContent='확인 전';
+   $('bw58Links').replaceChildren();$('bw58Date').textContent='확인 전';filter='all';applyFilter();
    window.BW57Workspace?.clearUser();
  }
  async function refresh(initial=false){
@@ -116,7 +120,7 @@
    const epoch=++generation,currentToken=token;
    loading=true;$('bw58Refresh').disabled=true;
    // Remove prior metrics before every read, so failed/revoked requests cannot show stale counts.
-   $('bw58Cards').replaceChildren();readiness(null);$('bw58Date').textContent='확인 중';
+   $('bw58Cards').replaceChildren();applyFilter();readiness(null);$('bw58Date').textContent='확인 중';
    notice('bw58State','현재 권한과 업무 기록을 확인하고 있어요.');
    const active=()=>epoch===generation&&currentToken===token;
    try{
@@ -143,6 +147,7 @@
    }finally{if(active()){loading=false;$('bw58Refresh').disabled=false;}}
  }
  $('bw58Refresh').addEventListener('click',()=>refresh());
+ $('bw61SnapshotFilters')?.addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(b){filter=b.dataset.filter;applyFilter();}});
  $('bw58Search').addEventListener('input',drawLinks);
  $('bw58Clear').addEventListener('click',()=>{$('bw58Search').value='';drawLinks();$('bw58Search').focus();});
  $('bw58Logout').addEventListener('click',()=>{
