@@ -43,3 +43,8 @@
 @media(max-width:900px){.bw61-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bw61-register .bw61-record{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bw61-register .bw61-record-name{grid-column:1/-1}}
 @media(max-width:540px){.bw61-routine,.bw61-session{padding:14px;border-radius:16px}.bw61-grid{grid-template-columns:1fr}.bw61-task{padding:12px}.bw61-register .bw61-fields{grid-template-columns:1fr}.bw61-register .bw61-record{gap:8px;padding:12px}.bw61-register :is(select,input){font-size:16px}.bw61-tabs button,.bw61-action,.bw61-filterbar button,.bw61-task a{min-height:44px}.bw61-action{flex:1 1 auto}.bw61-session .bw61-actions{gap:5px}}
 @media print{.bw61-routine,.bw61-session,.bw61-filterbar{display:none!important}}
+
+.bw61-routine-detail>summary{cursor:pointer;font-weight:650;font-size:13px;color:#28634e;min-height:42px;padding:10px 0}
+.bw61-routine-detail:not([open])>summary{margin-bottom:0}
+.bw61-filterbar[hidden],.bw58-card[hidden],#bw61SnapshotEmpty[hidden]{display:none!important}
+.bw61-register .bw61-record input:disabled,.bw61-register .bw61-record select:disabled{opacity:.78}
