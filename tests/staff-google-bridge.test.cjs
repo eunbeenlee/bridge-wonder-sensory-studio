@@ -25,6 +25,53 @@ function clientContext(fetchMock){
   return {window,elements};
 }
 (async()=>{
+ await test('visit totals are private, limited to fixed counters and separated from consultation data',()=>{
+   const {ctx,run}=serverContext(),rows=[];
+   const sheet={getMaxColumns:()=>26,setFrozenRows(){},getLastRow:()=>rows.length,
+     getRange(r,c,n=1,m=1){return {
+       setValues(values){for(let i=0;i<n;i++)rows[r-1+i]=Array.from(values[i]);},
+       getValues(){return rows.slice(r-1,r-1+n).map(row=>row.slice(c-1,c-1+m));},
+       getValue(){return rows[r-1][c-1];}
+     };}
+   };
+   ctx.bw17Book_=()=>({getSheetByName:()=>rows.length?sheet:null,insertSheet:()=>sheet});
+   ctx.bw24Authorized_=(token,mod,mode,roles)=>{assert.equal(token,'owner');assert.equal(roles[0],'owner');};
+   ctx.Utilities={formatDate:(d)=>new Date(+d+9*3600000).toISOString().slice(0,10)};
+   ctx.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
+   ctx.SpreadsheetApp={flush(){}};
+   const emit=event=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify({protocol:'BW_VISITS_1',page:'visit',...event})}}).text);
+   assert.equal(run('staffTrafficInsights',['guest',7]).ok,false);
+   assert.deepEqual(run('staffTrafficInsights',['owner',7]).value.rows,[]);
+   assert.equal(emit({event:'view',first:true,entry:'instagram'}).ok,true);
+   assert.equal(emit({event:'view',first:false,entry:''}).ok,true);
+   assert.equal(emit({event:'start'}).ok,true);
+   assert.equal(emit({event:'receipt'}).ok,true);
+   assert.equal(emit({event:'receipt',page:'home'}).ok,false);
+   assert.equal(emit({event:'view',first:true,entry:'unknown'}).ok,false);
+   const item=run('staffTrafficInsights',['owner',7]).value.rows[0];
+   assert.deepEqual([item.views,item.browsers,item.visits,item.page_visit,item.via_instagram,item.start,item.receipt],[2,1,1,2,1,1,1]);
+ });
+ await test('public analytics sends only categories and respects tracking preferences',()=>{
+   const {JSDOM}=require('jsdom');
+   const code=fs.readFileSync(path.join(base,'assets/js/visitor-insights.js'),'utf8');
+   const dom=new JSDOM('<form data-wonder-inquiry><input name="phone" value="private"></form>',{
+     url:'https://bridgewonder.bridgeacademy.co.kr/sensory-studio/visit/?utm_source=instagram&code=private',
+     pretendToBeVisual:true,runScripts:'outside-only'
+   });
+   const w=dom.window,events=[];
+   w.fetch=async(url,opts)=>{assert.equal(opts.referrerPolicy,'no-referrer');events.push(JSON.parse(opts.body));};
+   w.eval(code);
+   assert.deepEqual(events[0],{protocol:'BW_VISITS_1',event:'view',page:'visit',first:true,entry:'instagram'});
+   const form=w.document.querySelector('form');
+   form.dispatchEvent(new w.Event('input'));form.dispatchEvent(new w.Event('input'));form.dispatchEvent(new w.Event('bw-inquiry-confirmed'));
+   assert.deepEqual(events.map(e=>e.event),['view','start','receipt']);
+   w.eval(code);
+   assert.equal(events[3].first,false);assert.equal(events[3].entry,'');
+   Object.defineProperty(w.navigator,'globalPrivacyControl',{value:true});
+   w.eval(code);assert.equal(events.length,4);
+   assert.doesNotMatch(JSON.stringify(events),/private/);
+   dom.window.close();
+ });
  await test('standalone HTML has own login and no Google iframe/redirect',()=>{
    assert.match(html,/<main id="loginScreen"/);assert.doesNotMatch(html,/<iframe\b|location\.replace/);
    const p=html.indexOf('staff-google-bridge.js'),a=html.indexOf('administration-accelerator.js'),u=html.indexOf('administration.js');
@@ -74,5 +121,5 @@ function clientContext(fetchMock){
    await assert.rejects(h.window.BW27Bridge.request('bridgeHealth',[]),/연결하지 못했습니다/);
    assert.match(h.elements['bw27-server-status'].textContent,/운영 시스템과 연결하지 못했습니다/);
  });
- console.log(JSON.stringify({suite:'optional Shinjeon-style bridge offline',passed:tests.length,total:8}));
+ console.log(JSON.stringify({suite:'optional Shinjeon-style bridge offline',passed:tests.length,total:10}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

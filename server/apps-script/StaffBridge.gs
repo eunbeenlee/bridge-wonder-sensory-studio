@@ -19,6 +19,7 @@ const BW27_METHODS_ = Object.freeze({
   staffCurrentUser: staffCurrentUser,
   staffLogout: staffLogout,
   staffDashboard: staffDashboard,
+  staffTrafficInsights: staffTrafficInsights,
   staffListInquiries: staffListInquiries,
   staffUpdateInquiry: staffUpdateInquiry,
   staffListRegistrations: staffListRegistrations,
@@ -99,6 +100,7 @@ function doPost(e) {
     const body = e && e.postData && e.postData.contents;
     if (typeof body !== 'string' || body.length > BW27_MAX_BODY_) throw Error('요청 크기가 허용 범위를 벗어났습니다.');
     const request = JSON.parse(body);
+    if (body.length<=256 && request && request.protocol==='BW_VISITS_1') return bw27Json_(bwTrafficCount_(request));
     if (!request || typeof request !== 'object' || Array.isArray(request) || request.protocol !== 'BW_STAFF_V27') throw Error('요청 형식이 올바르지 않습니다.');
     if (request.method === 'bridgeHealth') return bw27Json_({ok:true,value:{version:'27.0.0',transport:'google-apps-script'}});
     if (typeof request.method !== 'string' || !Object.prototype.hasOwnProperty.call(BW27_METHODS_,request.method))
@@ -113,4 +115,63 @@ function doPost(e) {
 }
 function bw27Json_(data) {
   return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Public writes are bounded increments. Only the owner RPC reads totals.
+const BW_TRAFFIC_PAGES_ = ['brand','academy','home','story','programs','experience','visit','enroll','privacy'];
+const BW_TRAFFIC_CHANNELS_ = ['instagram','naver','blog','place','daangn','google','kakao','qr','direct','internal','other'];
+const BW_TRAFFIC_COLUMNS_ = ['day','views','browsers','visits','start','receipt'].concat(
+  BW_TRAFFIC_PAGES_.map(p=>'page_'+p), BW_TRAFFIC_CHANNELS_.map(c=>'via_'+c));
+const BW_TRAFFIC_TAB_ = '홈페이지_일별통계';
+
+function bwTrafficCount_(p) {
+  if (!BW_TRAFFIC_PAGES_.includes(p.page)) throw Error('알 수 없는 페이지');
+  let keys;
+  if (p.event === 'view' && typeof p.first === 'boolean' && (p.entry === '' || BW_TRAFFIC_CHANNELS_.includes(p.entry))) {
+    keys = ['views','page_'+p.page];
+    if (p.first) keys.push('browsers');
+    if (p.entry) keys.push('visits','via_'+p.entry);
+  } else if (p.page === 'visit' && ['start','receipt'].includes(p.event)) {
+    keys = [p.event];
+  } else { throw Error('알 수 없는 방문 통계 항목'); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const day = 'D'+Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd');
+    const book = bw17Book_();
+    let sheet = book.getSheetByName(BW_TRAFFIC_TAB_);
+    if (!sheet) {
+      sheet = book.insertSheet(BW_TRAFFIC_TAB_);
+      if (sheet.getMaxColumns()<BW_TRAFFIC_COLUMNS_.length) sheet.insertColumnsAfter(sheet.getMaxColumns(),BW_TRAFFIC_COLUMNS_.length-sheet.getMaxColumns());
+      sheet.getRange(1,1,1,BW_TRAFFIC_COLUMNS_.length).setValues([BW_TRAFFIC_COLUMNS_]);
+      sheet.setFrozenRows(1);
+    } else if (sheet.getRange(1,1,1,BW_TRAFFIC_COLUMNS_.length).getValues()[0].join('|') !== BW_TRAFFIC_COLUMNS_.join('|')) {
+      throw Error('방문 통계 시트의 열 구성을 확인해 주세요.');
+    }
+    const last = sheet.getLastRow();
+    const lastValues = last>1 ? sheet.getRange(last,1,1,BW_TRAFFIC_COLUMNS_.length).getValues()[0] : [];
+    const sameDay = lastValues[0] === day;
+    const row = sameDay ? lastValues : BW_TRAFFIC_COLUMNS_.map(()=>0);
+    row[0] = day;
+    for (const key of keys) row[BW_TRAFFIC_COLUMNS_.indexOf(key)]++;
+    sheet.getRange(sameDay ? last : last+1,1,1,row.length).setValues([row]);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return {ok:true};
+}
+
+function staffTrafficInsights(token,days) {
+  bw24Authorized_(token,'security','read',['owner']);
+  if (![1,7,30].includes(days)) throw Error('조회 기간을 확인해 주세요.');
+  const sheet = bw17Book_().getSheetByName(BW_TRAFFIC_TAB_);
+  const last = sheet ? sheet.getLastRow() : 0;
+  const count = Math.min(days,Math.max(0,last-1));
+  const since = Utilities.formatDate(new Date(Date.now()-(days-1)*86400000),'Asia/Seoul','yyyy-MM-dd');
+  const rows = count ? sheet.getRange(last-count+1,1,count,BW_TRAFFIC_COLUMNS_.length).getValues() : [];
+  return {days,firstDay:last>1 ? String(sheet.getRange(2,1).getValue()).slice(1) : '',
+    rows:rows.filter(row=>String(row[0]).slice(1)>=since).map(row=>{
+      const item={day:String(row[0]).slice(1)};
+      BW_TRAFFIC_COLUMNS_.slice(1).forEach((key,i)=>{item[key]=Number(row[i+1])||0;});
+      return item;
+    })};
 }

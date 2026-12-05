@@ -83,6 +83,7 @@
     render('success','상담·등록 신청이 접수되었습니다.', '접수번호 '+data.receipt+' · 담당자가 수업 횟수와 시간을 협의한 뒤 안내합니다. 신청만으로 수강이 확정되지는 않습니다.');
     setBusy(false);
     recheck.hidden=true;
+    form.dispatchEvent(new Event('bw-inquiry-confirmed'));
     form.reset();
     syncInquiryConsent();
     try{sessionStorage.removeItem('bw_last_inquiry_id');}catch(_){}
@@ -177,6 +178,10 @@
     recheck.hidden=true;
     render('pending','상담 접수 정보를 전달하고 있습니다.','저장 확인까지 잠시 소요될 수 있습니다. 화면을 닫지 말아 주세요.');
     try{sessionStorage.setItem('bw_last_inquiry_id',id);}catch(_){}
+    // The sheet can already have the row while the POST waits for notifications.
+    // Start one read-only lookup for a slow write; never repeat the write here.
+    let earlyStatus;
+    const slowWrite=setTimeout(()=>{earlyStatus=pollOnce(id);},5000);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),25000);
     try {
@@ -184,6 +189,7 @@
         referrerPolicy:'no-referrer',body:payload,signal:controller.signal});
       if(response.ok){
         const result=await response.json();
+        if(id!==activeId || confirmed)return;
         if(result && result.ok===true){
           verified({requestId:id,state:'saved',receipt:result.receipt});
         } else if(result && result.ok===false){
@@ -196,6 +202,7 @@
             'spreadsheet not initialized':'상담 저장소 연결을 확인해야 합니다. 전화 또는 인스타그램으로 문의해 주세요.'
           };
           if(Object.hasOwn(errors,result.reason)){
+            activeId='';
             render('error','상담 신청이 접수되지 않았습니다.',errors[result.reason]);
             try{sessionStorage.removeItem('bw_last_inquiry_id');}catch(_){}
             setBusy(false);
@@ -204,8 +211,9 @@
         }
       }
     } catch(_) { /* A network error can occur after the sheet was updated. */ }
-    finally {clearTimeout(timer);}
-    if(!confirmed)await verifyStorage(id);
+    finally {clearTimeout(timer);clearTimeout(slowWrite);}
+    if(earlyStatus && !confirmed)await earlyStatus;
+    if(id===activeId && !confirmed)await verifyStorage(id);
   });
   recheck.addEventListener('click',()=>{
     if(!activeId || polling) return;
