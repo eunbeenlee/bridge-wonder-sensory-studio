@@ -1,7 +1,7 @@
 /* Bridge Wonder V8 · first-party consultation UI with Google Sheets-only storage.
  * No third-party embedded form. No personal data in status URLs or browser storage.
- * POST uses no-cors (response opaque), then confirms storage via read-only JSONP
- * containing only a random request ID and its receipt. Never assume POST success.
+ * Read the receipt from the write response. On an ambiguous response,
+ * check the existing request ID without submitting the form again.
  */
 (function () {
   'use strict';
@@ -49,6 +49,7 @@
   const validEndpoint=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(api);
   let activeId='';
   let confirmed=false;
+  let lastSubmission='';
   let polling=false;
   let inFlight=false;
   const sleep=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -76,16 +77,15 @@
     throw Error('보안 연결이 필요합니다. https 주소로 접속해 주세요.');
   }
   function verified(data){
-    if(!data || data.requestId!==activeId || data.state!=='saved' || !/^BW-[A-Z0-9]{12}$/.test(String(data.receipt||'')))return;
+    if(confirmed || !data || data.requestId!==activeId || data.state!=='saved' || !/^BW-[A-Z0-9]{12}$/.test(String(data.receipt||'')))return;
     confirmed=true;
+    lastSubmission='';
     render('success','상담·등록 신청이 접수되었습니다.', '접수번호 '+data.receipt+' · 담당자가 수업 횟수와 시간을 협의한 뒤 안내합니다. 신청만으로 수강이 확정되지는 않습니다.');
     setBusy(false);
     recheck.hidden=true;
     form.reset();
     syncInquiryConsent();
-    if(window.sessionStorage) {
-      try{sessionStorage.removeItem('bw_last_inquiry_id');}catch(_){}
-    }
+    try{sessionStorage.removeItem('bw_last_inquiry_id');}catch(_){}
   }
   window.__BW_REGISTRY_ACK=window.__BW_REGISTRY_ACK||function(){};
   window.__BW_STORE_ACK=function(d){verified(d);window.__BW_REGISTRY_ACK(d);};
@@ -94,14 +94,14 @@
     return new Promise(resolve=>{
       let done=false;
       const tag=document.createElement('script');
-      const end=()=>{if(done)return;done=true;tag.remove();resolve();};
+      const end=()=>{if(done)return;done=true;clearTimeout(timer);tag.remove();resolve();};
+      const timer=setTimeout(end,20000);
       tag.async=true;
       tag.referrerPolicy='no-referrer';
       tag.src=api+'?action=status&rid='+encodeURIComponent(id)+'&v='+Date.now();
       tag.onload=end;
       tag.onerror=end;
       document.head.appendChild(tag);
-      setTimeout(end,3800);
     });
   }
   async function verifyStorage(id){
@@ -109,11 +109,11 @@
     polling=true;
     recheck.hidden=true;
     try {
-      for(let attempt=0;attempt<7;attempt++){
+      for(let attempt=0;attempt<3;attempt++){
         if(activeId!==id || confirmed)break;
         await pollOnce(id);
         if(confirmed)break;
-        if(attempt<6) await sleep(1200+attempt*150);
+        if(attempt<2) await sleep(1200+attempt*150);
       }
       if(activeId===id&&!confirmed){
         render('uncertain','접수 여부를 아직 확인하지 못했습니다.', '전송이 완료되었을 수도 있습니다. 같은 내용을 다시 보내지 마시고 ‘마지막 접수 상태 다시 확인하기’를 누르거나 전화·인스타그램으로 문의해 주세요.');
@@ -159,26 +159,53 @@
     const input=payloadFromForm();
     if(!input.valid){render('error','입력 내용을 다시 확인해 주세요.','보호자 성함과 휴대전화, 아이 이름·월령(7~48개월), 필수 동의를 확인해 주세요.');return;}
     if(!window.fetch){render('error','이 브라우저에서는 온라인 신청을 지원하지 않습니다.','브라우저를 업데이트하거나 전화로 문의해 주세요.');return;}
-    try {activeId=makeRequestId();} catch(err){render('error','안전한 접수를 시작할 수 없습니다.',err.message);return;}
+    const payload=new URLSearchParams({
+      source:'bridgewonder-v21-child-consultation',guardian:input.guardian,childName:input.childName,phone:input.phone,
+      months:input.months,topic:input.topic,contactTime:input.contactTime,note:input.note,
+      consent:'yes',legalGuardian:input.legalGuardian?'yes':'no',marketing:input.marketing?'yes':'no',contactMethod:input.contactMethod,website:input.website
+    });
+    // Repeat attempts with unchanged fields reuse the server's deduplication key.
+    const submission=payload.toString();
+    if(!activeId || confirmed || submission!==lastSubmission){
+      try {activeId=makeRequestId();} catch(err){render('error','안전한 접수를 시작할 수 없습니다.',err.message);return;}
+    }
+    lastSubmission=submission;
+    const id=activeId;
+    payload.set('rid',id);
     confirmed=false;
     setBusy(true);
     recheck.hidden=true;
     render('pending','상담 접수 정보를 전달하고 있습니다.','저장 확인까지 잠시 소요될 수 있습니다. 화면을 닫지 말아 주세요.');
-    try{sessionStorage.setItem('bw_last_inquiry_id',activeId);}catch(_){}
-    const payload=new URLSearchParams({
-      source:'bridgewonder-v21-child-consultation',rid:activeId,childName:input.childName,phone:input.phone,
-      months:input.months,topic:input.topic,contactTime:input.contactTime,
-      note:input.note,
-      consent:'yes',legalGuardian:input.legalGuardian?'yes':'no',marketing:input.marketing?'yes':'no',contactMethod:input.contactMethod,website:input.website
-    });
-    // A 'simple' POST avoids CORS preflight. Response is intentionally unreadable.
-    // Status is confirmed by separate, non-sensitive JSONP polling.
+    try{sessionStorage.setItem('bw_last_inquiry_id',id);}catch(_){}
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),25000);
     try {
-      fetch(api,{method:'POST',mode:'no-cors',credentials:'omit',cache:'no-store',
-        referrerPolicy:'no-referrer',body:payload,redirect:'follow'}).catch(()=>{});
-    } catch(_) {/* server may still receive request: continue status check */}
-    await sleep(800);
-    await verifyStorage(activeId);
+      const response=await fetch(api,{method:'POST',mode:'cors',credentials:'omit',
+        referrerPolicy:'no-referrer',body:payload,signal:controller.signal});
+      if(response.ok){
+        const result=await response.json();
+        if(result && result.ok===true){
+          verified({requestId:id,state:'saved',receipt:result.receipt});
+        } else if(result && result.ok===false){
+          const errors={
+            guardian:'보호자 성함을 확인해 주세요.', childName:'아이 이름을 확인해 주세요.',
+            phone:'휴대전화 번호를 확인해 주세요.', age:'아이 월령을 확인해 주세요.',
+            topic:'문의 유형을 다시 선택해 주세요.', time:'연락받기 편한 시간을 다시 선택해 주세요.',
+            contactMethod:'연락 방법을 다시 선택해 주세요.', 'consent missing':'필수 동의 항목을 확인해 주세요.',
+            busy:'잠시 후 신청 버튼을 다시 눌러 주세요.', 'source mismatch':'접수 양식 연결을 확인해야 합니다. 전화 또는 인스타그램으로 문의해 주세요.',
+            'spreadsheet not initialized':'상담 저장소 연결을 확인해야 합니다. 전화 또는 인스타그램으로 문의해 주세요.'
+          };
+          if(Object.hasOwn(errors,result.reason)){
+            render('error','상담 신청이 접수되지 않았습니다.',errors[result.reason]);
+            try{sessionStorage.removeItem('bw_last_inquiry_id');}catch(_){}
+            setBusy(false);
+            return;
+          }
+        }
+      }
+    } catch(_) { /* A network error can occur after the sheet was updated. */ }
+    finally {clearTimeout(timer);}
+    if(!confirmed)await verifyStorage(id);
   });
   recheck.addEventListener('click',()=>{
     if(!activeId || polling) return;
@@ -187,6 +214,16 @@
     verifyStorage(activeId);
   });
 
+  if(validEndpoint){
+    try {
+      const previous=sessionStorage.getItem('bw_last_inquiry_id');
+      if(/^[a-f0-9]{32}$/.test(previous||'')){
+        activeId=previous;
+        recheck.hidden=false;
+        render('uncertain','이전에 보낸 상담 신청이 있습니다.','아래 버튼을 눌러 기존 신청의 접수번호를 확인해 주세요.');
+      }
+    } catch(_) {}
+  }
   if(!validEndpoint){
     btn.disabled=true;
     btn.textContent='전화 또는 Instagram으로 문의해 주세요';

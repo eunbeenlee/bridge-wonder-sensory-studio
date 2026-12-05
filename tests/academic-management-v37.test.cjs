@@ -272,6 +272,56 @@ check('manager frontend and public experience renderer parse without syntax erro
   assert.match(from('sensory-studio/experience/index.html'),/public-experience-v37\.js/);
   assert.match(from('sensory-studio/index.html'),/public-experience-v37\.js/);
 });
-checkStudentPrefill().then(()=>{
+async function checkInquiryReceipts(){
+  for(const scenario of ['saved','rejected','lost-response']){
+    const dom=new JSDOM(from('sensory-studio/visit/index.html'),{
+      url:'https://bridgewonder.bridgeacademy.co.kr/sensory-studio/visit/',runScripts:'outside-only'
+    });
+    try{
+      const w=dom.window,doc=w.document;
+      w.eval(from('assets/js/inquiry-config.js'));
+      const form=doc.querySelector('[data-wonder-inquiry]');
+      const receipt='BW-ABCDEF123456';
+      let writes=0,reads=0,id='';
+      w.fetch=async(url,options)=>{
+        writes++;
+        assert.equal(options.mode,'cors');
+        assert.equal(options.body.get('guardian'),'테스트보호자');
+        id=options.body.get('rid');
+        if(scenario==='lost-response')throw Error('Response lost');
+        return {ok:true,json:async()=>scenario==='rejected'?{ok:false,reason:'phone'}:{ok:true,receipt}};
+      };
+      const observer=new w.MutationObserver(records=>{
+        for(const record of records){
+          for(const node of record.addedNodes){
+            if(node.tagName!=='SCRIPT')continue;
+            reads++;
+            assert.equal(new URL(node.src).searchParams.get('rid'),id);
+            w.__BW_STORE_ACK({requestId:id,state:'saved',receipt});
+            node.onload();
+          }
+        }
+      });
+      observer.observe(doc.head,{childList:true});
+      w.eval(publicInquiry);
+      for(const [name,value] of Object.entries({guardian:'테스트보호자',childName:'테스트아이',phone:'01000000000',months:'18',topic:'기타 문의'})){
+        form.elements.namedItem(name).value=value;
+      }
+      doc.querySelector('#bw13-inquiry-required').click();
+      form.requestSubmit();
+      await new Promise(resolve=>setImmediate(resolve));
+      const feedback=doc.querySelector('[data-wonder-feedback]');
+      assert.equal(feedback.dataset.state,scenario==='rejected'?'error':'success');
+      assert.equal(writes,1);
+      assert.equal(reads,scenario==='lost-response'?1:0);
+      assert.match(feedback.textContent,scenario==='rejected'?/휴대전화/:new RegExp(receipt));
+      assert.equal(w.sessionStorage.getItem('bw_last_inquiry_id'),null);
+      observer.disconnect();
+      passed++;
+      console.log('PASS consultation receipt '+scenario);
+    }finally{dom.window.close();}
+  }
+}
+Promise.all([checkStudentPrefill(),checkInquiryReceipts()]).then(()=>{
   console.log(JSON.stringify({suite:'V37 consultation-first student & public experience',passed:passed+1}));
 }).catch(error=>{console.error(error);process.exitCode=1;});
