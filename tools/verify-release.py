@@ -28,6 +28,12 @@ EXCLUDED = {"node_modules", ".git", "__pycache__", ".venv", "venv", "outputs",
             "test-results", "inputs", "chat_files", "private", ".secrets"}
 SCRIPT_SUFFIXES = {".js", ".cjs", ".mjs", ".gs"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".avif"}
+# Pin the reviewed staff-only styles. Other additions still require explicit review.
+REVIEWED_STAFF_STYLES = {
+    "assets/css/staff-operations-v61.css": "c5a1c4236b80c9e7f330e0144818cad59d731037",
+    "assets/css/staff-ui-v59.css": "fc2188d1d95740266a3bac9bde3375eea03f1992",
+    "assets/css/staff-wonder-v60.css": "dfa1ba6be79c274ca241e094b3c094d63bbae290"
+}
 ALLOWED_THEME_ADDITIONS = {"assets/img/brand-mark.webp", "assets/img/bridge-wonder-logo.webp", "assets/css/administration-payroll.css", "assets/css/staff-ux-v31.css", "assets/css/staff-enterprise-v33.css", "assets/css/staff-polish-v34.css", "assets/css/sensory-polish-v35.css", "assets/css/staff-academic-v37.css", "assets/css/staff-compliance-v32.css", "assets/css/staff-sensory-v39.css", "assets/css/staff-enterprise-v40.css", "assets/css/sensory-family-v44.css", "assets/css/staff-finance-v49.css", "assets/css/staff-content-v51.css", "assets/css/staff-content-v52.css", "assets/css/staff-fresh-v52.css", "assets/css/staff-modern-v53.css", "assets/css/staff-workspace-v57.css", "assets/img/staff-v52-beaver.webp", "assets/img/staff-brand-mark.png"}
 errors: list[str] = []
 stats: Counter = Counter()
@@ -287,8 +293,19 @@ def check_theme(base: str, paths: list[Path]) -> None:
             error(name, f"original theme asset differs from {base[:12]}")
         else:
             stats["unchanged_theme_assets"] += 1
+    for name, expected in REVIEWED_STAFF_STYLES.items():
+        file = ROOT / name
+        if not file.is_file():
+            error(name, "reviewed staff stylesheet missing")
+            continue
+        content = file.read_bytes()
+        digest = hashlib.sha1(f"blob {len(content)}\0".encode("ascii") + content).hexdigest()
+        if digest != expected:
+            error(name, "reviewed staff stylesheet changed")
     for path in paths:
         name = relative(path)
+        if name in REVIEWED_STAFF_STYLES:
+            continue
         if name.startswith("assets/") and (path.suffix.lower() == ".css" or path.suffix.lower() in IMAGE_SUFFIXES):
             if name not in baseline and name not in ALLOWED_THEME_ADDITIONS:
                 error(name, "unexpected theme asset addition; review the preservation allowlist")

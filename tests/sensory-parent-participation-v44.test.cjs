@@ -20,12 +20,18 @@ test('all public sensory pages provide consistent age, child and parent limits',
     const doc=new JSDOM(read(p)).window.document;
     const card=doc.querySelector('.bw44-family-card');
     assert.ok(card,p+' missing participation card');
-    assert.match(card.textContent,/7~48개월/);
+    assert.match(card.textContent,/0~48개월 상담/);
+    assert.match(card.textContent,/체험 참여 7~48개월/);
     assert.match(card.textContent,/아이 최대 4명/);
     assert.match(card.textContent,/보호자 1명 동반/);
     assert.match(card.textContent,/아이만 맡기는 분리 수업은 운영하지 않습니다/);
     assert.match(read(p),/sensory-family-v44\.css\?v=44\.0\.0/);
-    assert.match(read(p),/site\.js\?v=44\.0\.0/);
+    const version = '62.0.3';
+    const script = [...doc.scripts].find(s=>s.getAttribute('src')?.includes('/assets/js/site.js?'));
+    assert.ok(script && script.getAttribute('src').endsWith('/assets/js/site.js?v='+version),p+' missing current site.js');
+    if (!p.includes('/story/') && !p.includes('/programs/')) {
+      assert.ok(doc.querySelector('a[href="https://talk.naver.com/W17X6OA"]'),p+' missing Talk');
+    }
   }
   assert.match(portal,/아이 최대 4명/);
   assert.match(read('assets/js/site.js'),/한 회차 아이 최대 4명/);

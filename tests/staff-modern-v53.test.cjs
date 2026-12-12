@@ -4,7 +4,7 @@ const ROOT=path.join(__dirname,'..'),read=p=>fs.readFileSync(path.join(ROOT,p),'
 const login=read('staff/index.html'),core=read('assets/js/administration.js');
 const fresh=read('assets/css/staff-modern-v53.css');
 assert.match(login,/staff-modern-v53\.css\?v=53\.0\.0/);
-assert.match(login,/오늘의 업무,<br>더 간편하게/);
+assert.match(login,/오늘도,<br>원더답게\./);
 assert.match(login,/passwordLoginForm|loginStepOtp/);
 assert.match(login,/staff-google-bridge\.js/);
 assert.match(core,/bw53-home-pills/);
