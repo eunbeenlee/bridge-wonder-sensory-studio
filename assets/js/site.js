@@ -55,6 +55,10 @@
       ageFinder.hidden = false;
       const monthInput = ageFinder.querySelector('#child-months');
       const result = ageFinder.querySelector('[data-age-result]');
+      monthInput.addEventListener('input', () => {
+        result.classList.remove('is-error');
+        result.textContent = '';
+      });
       ageFinder.addEventListener('submit', (event) => {
         event.preventDefault();
         const month = Number(monthInput.value);
