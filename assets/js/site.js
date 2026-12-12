@@ -58,10 +58,20 @@
       ageFinder.addEventListener('submit', (event) => {
         event.preventDefault();
         const month = Number(monthInput.value);
-        if (!Number.isInteger(month) || month < 7 || month > 48) {
+        if (!monthInput.value.trim() || !Number.isInteger(month) || month < 0 || month > 48) {
           result.classList.add('is-error');
-          result.textContent = '7~48개월 사이의 월령을 입력해 주세요.';
+          result.textContent = '0~48개월 사이의 월령을 입력해 주세요.';
           monthInput.focus();
+          return;
+        }
+        if (month < 7) {
+          result.classList.remove('is-error');
+          result.textContent = '0~6개월은 첫 수업 시기를 먼저 상담해 주세요. ';
+          const chat = document.createElement('a');
+          chat.href = 'https://talk.naver.com/W17X6OA';
+          chat.textContent = '네이버 톡톡 상담';
+          chat.style.textDecoration = 'underline';
+          result.appendChild(chat);
           return;
         }
         const idx = month <= 12 ? 0 : month <= 18 ? 1 : month <= 24 ? 2 : month <= 35 ? 3 : 4;
@@ -136,7 +146,7 @@
       <p class="bw-open-kicker">OPENING NOTICE</p>
       <p class="bw-open-date">JANUARY · 2027</p>
       <h2 id="bw-open-title" class="bw-open-title">2027년 1월<br><em>오픈 예정</em></h2>
-      <p id="bw-open-desc" class="bw-open-description">작은 호기심이 특별한 발견으로 이어지는 곳.<br><strong>7~48개월 · 한 회차 아이 최대 4명 · 보호자 동반</strong><br>브릿지 원더가 부산 명지에서 첫 만남을 준비합니다.</p>
+      <p id="bw-open-desc" class="bw-open-description">작은 호기심이 특별한 발견으로 이어지는 곳.<br><strong>0~48개월 상담 · 한 회차 아이 최대 4명 · 보호자 동반</strong><br>브릿지 원더가 부산 명지에서 첫 만남을 준비합니다.</p>
       <p class="bw-open-subline">1월 체험수업 예정 · 정규 수업은 3월 시작 예정</p>
       <div class="bw-open-actions">
         <a class="btn btn-dark" href="/sensory-studio/visit/#online-inquiry" data-bw-link>체험수업 상담 신청 <span aria-hidden="true">↗</span></a>

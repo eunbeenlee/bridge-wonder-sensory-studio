@@ -52,6 +52,23 @@
   let lastSubmission='';
   let polling=false;
   let inFlight=false;
+  const ageField=form.querySelector('[name="months"]');
+  const earlyPanel=document.getElementById('early-inquiry');
+  function updateEarly(){
+    const early=ageField && ageField.value!=='' && /^[0-9]{1,2}$/.test(ageField.value) && Number(ageField.value)<7;
+    if(earlyPanel){
+      earlyPanel.hidden=!early;
+      btn.closest('.wonder-submit-row').style.display=early?'none':'';
+    }
+    return early;
+  }
+  if(ageField && earlyPanel){
+    ageField.addEventListener('input',updateEarly);
+    ageField.addEventListener('change',updateEarly);
+    form.addEventListener('reset',()=>setTimeout(updateEarly,0));
+    window.addEventListener('pageshow',updateEarly);
+    updateEarly();
+  }
   const sleep=(ms)=>new Promise(resolve=>setTimeout(resolve,ms));
 
   function render(state,headline,description){
@@ -155,6 +172,7 @@
   form.addEventListener('submit',async(event)=>{
     event.preventDefault();
     if(inFlight)return;
+    if(updateEarly() && earlyPanel){earlyPanel.querySelector('a').focus();return;}
     if(!validEndpoint){render('error','온라인 상담 접수를 준비 중입니다.','전화 010-2693-2471 또는 Instagram DM으로 문의해 주세요.');return;}
     if(!form.reportValidity())return;
     const input=payloadFromForm();
