@@ -137,6 +137,8 @@
   }
   const hideUntil=Number(storeRead(localStore,DAY_KEY)||0);
   if (hideUntil && Date.now()<hideUntil) return;
+  // Keep the consultation form visible for direct links from campaigns and class pages.
+  if (pathname === '/sensory-studio/visit/' && location.hash === '#online-inquiry') return;
 
   const modal=document.createElement('div');
   modal.className='bw-open-layer';
