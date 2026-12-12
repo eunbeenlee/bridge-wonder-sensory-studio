@@ -119,7 +119,7 @@
   'use strict';
   const pathname = location.pathname.replace(/\/index\.html$/i,'/').replace(/\/*$/, '/');
   if (!(pathname === '/' || pathname.startsWith('/sensory-studio/'))) return;
-  if (/^\/sensory-studio\/(enroll|privacy)\//.test(pathname)) return;
+  if (/^\/sensory-studio\/(enroll|privacy|first-visit)\//.test(pathname)) return;
   if (Date.now() >= Date.parse('2027-02-01T00:00:00+09:00')) return;
 
   const NAV_SKIP_KEY='bw-open-2027-skip-next-route-v3';
