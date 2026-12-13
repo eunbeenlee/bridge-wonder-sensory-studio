@@ -130,8 +130,8 @@ def scripts(key):
 
 def hero(key):
     heading = '그림책을 펼치면,<br><em>놀이</em>가 시작돼요' if key=='root' else '그림책 속 한 장면을<br><em>손끝</em>으로 만나요'
-    sub = ('영어 그림책 한 장면을 터프트레이에 펼쳐요. <br>아이가 만지고 옮길 때마다 영어로 말을 건네요.' if key=='root' else
-           '눈이 내리는 그림책을 읽고, 하얀 눈밭에 길을 내요.<br>아이의 손을 따라 영어 이야기도 이어져요.')
+    sub = ('영어 그림책 속 한 장면을 터프트레이에 펼쳐요. <br>아이가 만지고 옮길 때마다 영어로 말을 건네요.' if key=='root' else
+           '눈 내리는 그림책을 읽고 흰 눈밭에 길을 내요. <br>아이의 손을 따라 영어 이야기도 이어져요.')
     second = cta(PROGRAM,'수업 살펴보기','book','outline') if key=='root' else cta(PLAY,'집에서 해 보기','book','outline')
     return f'''<section class="cover"><div class="wrap cover-grid">
 <div class="cover-words"><div class="caption-line">{icon('flower')}부산 명지 <i></i> 영유아 영어 오감놀이</div>
@@ -147,7 +147,7 @@ def family():
     return '''<details class="bw44-family-card fold">
 <summary id="bw44-family-title">우리 아이도 참여할 수 있나요?</summary>
 <p><strong>0~48개월 상담 · 체험 참여 7~48개월</strong><br>혼자 앉을 수 있는 7개월부터 참여해요. 아직 걷지 않는 아기는 따로 수업을 열어요. 형제·자매는 함께할 수 있는 반을 문의해 주세요.</p>
-<p><strong>한 회차 아이 최대 4명 · 아이 한 명당 보호자 1명 동반</strong><br>아이 한 명당 보호자 한 명이 함께 들어와 수업이 끝날 때까지 참여합니다. 아이만 맡기는 분리 수업은 운영하지 않습니다.</p>
+<p><strong>한 회차 아이 최대 4명 · 보호자 1명 동반</strong><br>아이 한 명당 보호자 한 명이 함께 들어와 수업이 끝날 때까지 참여합니다. 아이만 맡기는 분리 수업은 운영하지 않습니다.</p>
 </details>'''
 def faq(full=False):
     rows=[
@@ -182,9 +182,10 @@ def themes(detail=False):
 {link(TRY+'#opening','체험 일정 보기','line-link','calendar') if not detail else link(JOIN,'체험 상담 신청','line-link','calendar')}</div>
 <div class="experience-cards">{''.join(cards)}</div></section>'''
 def dates():
-    return '''<div class="opening-info" id="opening">
+    return '''<div class="opening-info">
 <div data-campaign><b>1월 체험수업</b><span>2027년 1월 12일(화) – 30일(토) 예정</span></div>
 <div><b>수업 예정 시간</b><span>화–토　10:00 · 11:30 · 13:00 · 14:30</span></div>
+<div data-term><b>다음 과정</b><span>2월 미니 정규반 3주 · 3월 정규반 시작 예정</span></div>
 <div><b>참여 방법</b><span>한 회차에 아이는 최대 4명까지 참여해요. 아이 한 명과 보호자 한 명이 한 팀이에요.</span></div>
 </div>'''
 def fees(key):
@@ -195,7 +196,7 @@ def fees(key):
         prefix='정규 과정' if price_key=='home' else '정규 수업은'
         regular=f'<div><dt data-bw55-price="{price_key}">{prefix} 주 1회 × 10주 총 320,000원</dt><dd class="sr-only">회당 50분</dd></div>'
     prom='1월 체험 50분 · 1회' if key=='visit' else '1월 체험 프로모션 · 50분 1회'
-    return f'''<div class="wash"><section class="block split wrap fees">
+    return f'''<div class="wash" id="opening"><section class="block split wrap fees">
 <div>{title('참여 안내','수업 일정과 비용')}{dates()}</div>
 <div><dl><div data-campaign><dt>{prom}</dt><dd>25,000원</dd></div>{regular}</dl>
 <p data-campaign>1월 형제·자매 체험 할인은 20%예요. 적용 조건은 상담 시 확인해 주세요.</p>
@@ -217,7 +218,7 @@ def contact(heading=False):
 </section>'''
 def sns():
     return f'''<section class="wrap news"><div>{title('브릿지원더 소식','스튜디오 이야기')}{link(BLOG,'네이버 블로그','line-link','book')}</div>
-<div data-bw-instagram-feed>{link(IG,'인스타그램 @bridgewonder.e','line-link','insta')}</div></section>'''
+<div data-bw-instagram-feed id="bw-instagram-feed-title">{link(IG,'인스타그램 @bridgewonder.e','line-link','insta')}</div></section>'''
 def channel_links():
     return f'<section class="wrap updates"><h2>브릿지원더 소식</h2><div>{link(BLOG,"원장 블로그","line-link","book")}{link(IG,"인스타그램","line-link","insta")}{link(DAANGN,"당근 동네업체","line-link","pin")}</div></section>'
 def prompt():
@@ -227,7 +228,7 @@ def subhead(label,heading,text,art,buttons=''):
     return f'''<section class="wrap spread"><div>{title(label,heading,text,'h1')}<div class="buttons">{buttons}</div></div>
 {art_html}</section>'''
 def flow():
-    return '''<section class="block wrap split"><div>'''+title('그림책과 터프트레이','50분 동안 <br>어떻게 놀까요?')+link(PLAY,'집에서 먼저 해 보는 영어놀이','line-link','book')+'''</div>
+    return '''<section class="block wrap split" id="journey-title"><div>'''+title('그림책과 터프트레이','50분 동안 <br>어떻게 놀까요?')+link(PLAY,'집에서 먼저 해 보는 영어놀이','line-link','book')+'''</div>
 <div class="sequence"><div><h3>그림책으로 인사해요</h3><p>보호자 무릎에 앉아 그림책을 펴고, 짧은 노래와 함께 오늘 만날 색과 움직임을 살펴요.</p></div>
 <div><h3>놀이판을 직접 골라요</h3><p>서로 다른 재료와 도구를 준비한 터프트레이 사이를 자유롭게 오가요. 한곳에 오래 머물러도 좋아요.</p></div>
 <div><h3>집에서도 한마디 더 해 봐요</h3><p>아이가 눈길을 오래 둔 장면을 함께 떠올려요. 선생님이 집에서 다시 쓸 수 있는 짧은 영어 표현을 알려 드려요.</p></div></div></section>'''
@@ -271,7 +272,7 @@ def story():
 <div class="wash"><section class="wrap block split meaning">{picture('bridge-wonder-logo','브릿지원더 공식 로고')}<div><h2>세 겹의 아치와 단풍잎</h2><p>아이와 세상, 놀이와 배움, 한국어와 영어를 잇는 다리를 그렸어요. 가운데 단풍잎은 북미에서 시작된 저희의 이야기를 담고 있어요.</p>
 <ul><li>세이지그린</li><li>아이보리</li><li>머스터드</li><li>단풍 오렌지</li></ul></div></section></div>'''
 def share(label):
-    return f'''<section id="send-guide" class="wrap share-row"><h2>함께 오실 분께 보내세요</h2><div class="buttons"><button class="action" type="button" data-share hidden>{label} 공유</button><button class="action outline" type="button" data-copy-url hidden>{icon('copy')}링크 복사</button></div><span class="share-message" role="status"></span></section>'''
+    return f'''<section id="send-guide" class="wrap share-row"><h2>{'가족과 함께 놀아 보세요' if label=='영어놀이' else '함께 오실 분께 보내세요'}</h2><div class="buttons"><button class="action" type="button" data-share hidden>{label} 공유</button><button class="action outline" type="button" data-copy-url hidden>{icon('copy')}링크 복사</button></div><span class="share-message" role="status"></span></section>'''
 def games():
     examples=[('teddy','눈이 마주치면 까꿍','Where am I?','두 손으로 내 눈을 가렸다가 “Peekaboo!” 하며 손을 펴요. 아이가 다시 바라보면 한 번 더 해 주세요.'),
       ('welcome','손뼉을 치다 멈춰요','Clap, clap!','손뼉을 천천히 두 번 치고 “Stop!” 하며 멈춰요. 이번엔 아이의 손이 움직일 때 그 속도를 따라가요.'),
@@ -279,7 +280,7 @@ def games():
     return '<section class="wrap games" id="games">'+''.join(f'<article>{picture(art,"")}<div><h2>{text}</h2><blockquote lang="en">“{say}”</blockquote><p>{body}</p></div></article>' for art,text,say,body in examples)+f'''<div class="game-links">{link(BLOG+'/224514037661','마더구스로 놀아 주는 법 읽기','line-link','book')}{link(PROGRAM+'#materials','터프트레이 수업 살펴보기','line-link')}</div></section>'''
 def inquiry():
     return f'''<div class="wash"><section id="online-inquiry" class="wrap block request">
-<div>{title('온라인 문의','상담 신청','아이의 월령과 희망 날짜를 알려 주세요. 원장이 자리를 확인한 뒤 연락드려요.')}
+<div>{title('온라인 문의','상담 신청','원장이 아이의 월령과 남은 자리를 확인한 뒤 연락드려요.')}
 <p>상담 신청은 예약 확정이 아닙니다. 신청할 때 결제는 없어요.</p>
 <p>0~6개월은 첫 수업 시기를 톡톡으로 문의해 주세요.</p>
 {link(TALK,'네이버 톡톡 상담','line-link','talk')}</div>

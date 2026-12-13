@@ -1,5 +1,5 @@
 /* Public studio, 2027. Preserve the original site palette and staff theme. */
-html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
+html:has(.studio){scroll-behavior:auto;scroll-padding-top:94px;scroll-padding-bottom:85px}
 .studio {
   --body:#485443;--dim:#606c58;--rule:#dce0d2;--soft:#f0f2e9;--rust:#b65029;
   --sans:"DM Sans","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
@@ -84,7 +84,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
 .studio .facts dd{font-size:1.37rem;letter-spacing:-.04em;line-height:1.45;font-weight:750;color:var(--forest-deep)}
 .studio .spread{grid-template-columns:1.22fr 1fr;gap:9%;padding-block:clamp(3.6rem,5.8vw,5.5rem)}
 .studio .plate{width:min(82%,330px);justify-self:center;mix-blend-mode:multiply}
-.studio .page-story .plate,.page-story .spread .plate{width:100%;mix-blend-mode:normal}
+.page-story .spread .plate{width:100%;mix-blend-mode:normal}
 .studio .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:start;gap:8%}
 .studio .pair{display:flex;align-items:end;gap:1.25rem;justify-content:space-between;margin-bottom:2.4rem}
 .studio .pair .eyebrow{font-weight:700;color:var(--rust);margin-bottom:.6rem}
@@ -110,6 +110,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
 .studio .sequence>div:nth-child(3):before{background:var(--orange)}
 .studio .sequence p{margin:.6rem 0 0}
 .studio .sequence>div:last-child{padding-bottom:0}
+.studio .experience-themes,.studio .experience-hero{background:transparent}
 .studio .experience-themes .experience-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4.5%;align-items:start;margin:0}
 .studio .experience-cards article{display:block;background:none;border:0;box-shadow:none;border-radius:0;padding:0;min-width:0;overflow:visible;text-align:left}
 .studio .experience-cards .experience-visual{display:flex;align-items:center;justify-content:center;background:transparent;height:168px;min-height:0;padding:0;pointer-events:none}
@@ -118,7 +119,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
 .studio .experience-cards .experience-body{padding:1.7rem 0 0}
 .studio .experience-cards .experience-body>span{display:none}
 .studio .experience-cards h3{font-size:clamp(1.33rem,1.75vw,1.6rem);font-weight:750;color:var(--forest);margin:0 0 .75rem;letter-spacing:-.04em;line-height:1.28}
-.studio .experience-cards p{font-size:1.025rem;margin:0;line-height:1.75}
+.studio .experience-cards p{min-height:0;font-size:1.025rem;margin:0;line-height:1.75}
 .studio .experience-cards .experience-tag{display:block;color:var(--rust);border:none;font-size:1.05rem;line-height:1.5;margin:.8rem 0 0;font-weight:650;padding:0;background:none}
 .studio .opening-info,.studio .fees dl{margin-top:1.5rem}
 .opening-info>div,.studio .fees dl>div{display:flex;align-items:baseline;gap:1rem;border-top:1px solid #d3d9c7;padding:.96rem 0}
@@ -321,7 +322,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
  .studio .cover .action{padding-inline:.9rem;font-size:.92rem}
  .studio .split{grid-template-columns:1fr;gap:1.9rem}
  .studio .lesson figure{max-width:500px;margin-inline:auto}
- .studio .meaning img{max-width:290px}
+ .studio .meaning img{width:min(100%,290px);max-width:100%}
  .studio .ages .pair{display:block}
  .studio .ages form{margin-top:1.1rem}
  .studio .cta-sheet>.wrap{gap:1rem}
@@ -383,8 +384,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
  .studio .spread .buttons{margin-top:1.4rem}
  .studio .spread .blurb{margin-top:.85rem}
  .studio .split h2 br{display:none}
- .studio .split h2 br:after{content:" "}
- .studio .experience-themes .experience-cards{display:block}
+  .studio .experience-themes .experience-cards{display:block}
  .studio .experience-cards article{display:grid;align-items:center;grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:1.25rem;padding:1.5rem 0;border-top:1px solid var(--rule)}
  .studio .experience-cards .experience-visual{height:auto;min-height:0}
  .studio .experience-cards .experience-visual img{height:auto;width:100%}
@@ -464,6 +464,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
  .studio .facts dd{font-size:1.04rem}
  .studio .facts dl{column-gap:.45rem}
  .studio .cover .blurb br{display:none}
+ .studio .cover .blurb{text-wrap:balance}
  .studio .address-row strong{font-size:1rem}
  .studio .address-row p{font-size:.9rem}
  .studio .map-links a{padding:.62rem .35rem}
@@ -496,7 +497,7 @@ html:has(.studio){scroll-padding-top:94px;scroll-padding-bottom:85px}
  .studio .updates{display:block}
  .updates>div{margin-top:.6rem;gap:.28rem 1rem}
  .studio .updates .line-link{font-size:.955rem}
- .studio .page-first-visit .spread,.studio.page-first-visit .spread{flex-direction:column}
+ .studio.page-first-visit .spread{flex-direction:column}
  .studio .first-photo img{aspect-ratio:1.5}
  .studio .announcement>a{padding-right:29px;gap:.6rem;font-size:.84rem}
 }

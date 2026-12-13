@@ -5,6 +5,7 @@
   const notice = one('[data-notice]');
   const koreaDay = () => new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   const active = koreaDay() <= '2027-01-30';
+  if (koreaDay() >= '2027-03-01') document.querySelectorAll('[data-term]').forEach(el=>{ el.hidden=true; });
   if (!active) document.querySelectorAll('[data-campaign]').forEach(el=>{ el.hidden=true; });
   if (notice && active) {
     let muted=false;
