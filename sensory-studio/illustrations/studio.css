@@ -1,0 +1,85 @@
+/* Keep the original cream and sage print colors in Android auto dark mode. */
+:root { color-scheme: only light; }
+
+/* A soft paper ground inside the transparent mark keeps the lettering legible
+   even in readers that recolor the page independently of the color scheme. */
+.hero-visual-logo img,
+.story-logo-scene img,
+.wonder-art > img,
+.bw-open-card .bw-open-logo {
+  background: url("paper.svg") center / contain no-repeat;
+  mix-blend-mode: normal;
+  height: auto;
+}
+.page-wonder .intro-collage img { mix-blend-mode: normal; opacity: 1; }
+.wonder-art .portal-cutout {
+  width: min(21%, 122px);
+  bottom: 5%;
+  right: 4%;
+  pointer-events: none;
+}
+.page-wonder .hero-visual { isolation: isolate; }
+.page-wonder .hero-mini-label,
+.page-wonder .hero-visual-bottom span:first-child { color: var(--olive); }
+.page-wonder .hero-visual-bottom span:first-child {
+  font-size: clamp(13px, 1.25vw, 16px);
+  letter-spacing: .005em;
+}
+.page-wonder .hero-visual-bottom span:last-child {
+  font-size: clamp(12px, 1.1vw, 14px);
+  letter-spacing: -.025em;
+  color: var(--forest);
+}
+.page-wonder .hero-floating { align-self: end; }
+.page-wonder .hero-floating-left { justify-self: end; }
+.page-wonder .hero-floating-right { justify-self: start; width: min(100%, 172px); }
+.page-wonder .hero-floating img { max-height: 124px; }
+.page-wonder .hero-floating-right img { max-height: 110px; }
+.page-wonder .hero-visual-logo { width: min(100%, 425px); max-width: 94%; }
+.page-wonder .material-tile .tile-top { color: var(--olive); }
+.page-wonder .material-tile .tile-top > span:last-child { color: var(--forest); font-size: 13px; }
+.page-wonder .age-mini:is(:hover, :focus-visible) {
+  border-color: var(--olive);
+  outline-offset: 3px;
+}
+.page-wonder .age-mini strong { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--sage); }
+.page-wonder .age-mini p,
+.page-wonder .stage-tab:not(.is-active) { color: var(--olive); }
+.page-wonder .stage-art { padding-inline: clamp(30px, 4vw, 58px); }
+.page-wonder .stage-art img { width: 100%; height: 80%; }
+.page-wonder .stage-arc { top: 13px; left: 15px; font-size: 21px; letter-spacing: 0; color: var(--olive); }
+.page-wonder .program-art-frame img,
+.page-wonder .visit-hero-visual img { max-width: 296px; max-height: 260px; object-fit: contain; }
+.page-wonder .stage-finder-result a { color: var(--forest); font-weight: 700; }
+.page-wonder .stage-finder-result button {
+  margin-inline-start: 12px;
+  border: none;
+  padding: 6px 0;
+  background: transparent;
+  font: inherit;
+  color: var(--forest);
+  text-decoration: underline;
+}
+.page-wonder .stage-scroll-hint[hidden], .page-wonder .stage-selector[hidden] { display: none; }
+@media (max-width: 1050px) {
+  .page-wonder .hero-floating img { max-height: 106px; }
+  .page-wonder .hero-floating-right img { max-height: 94px; }
+}
+@media (max-width: 600px) {
+  .page-wonder .hero-visual {
+    grid-template-rows: auto minmax(108px, 1fr) auto auto;
+    row-gap: 9px;
+    padding: 34px 16px 29px;
+  }
+  .page-wonder .hero-visual-logo { width: min(100%, 320px); max-width: 96%; }
+  .page-wonder .hero-floating img { max-height: 82px; }
+  .page-wonder .hero-floating-right img { max-height: 72px; }
+  .page-wonder .hero-visual-bottom { gap: 2px; }
+  .page-wonder .hero-visual-bottom span:first-child { font-size: 13px; }
+  .page-wonder .hero-visual-bottom span:last-child { font-size: 12px; }
+  .page-wonder .hero-mini-label { font-size: 11px; }
+  .page-wonder .stage-art { padding-inline: 36px; }
+  .page-wonder .stage-arc { top: 12px; left: 12px; font-size: 16px; }
+  .page-wonder .announcement-inner > span { gap: 5px; font-size: 10px; letter-spacing: -.025em; }
+  .page-wonder .announcement-inner b { display: inline; font-size: 10px; }
+}

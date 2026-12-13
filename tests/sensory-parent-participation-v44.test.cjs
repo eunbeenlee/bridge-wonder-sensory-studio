@@ -26,7 +26,7 @@ test('all public sensory pages provide consistent age, child and parent limits',
     assert.match(card.textContent,/보호자 1명 동반/);
     assert.match(card.textContent,/아이만 맡기는 분리 수업은 운영하지 않습니다/);
     assert.match(read(p),/sensory-family-v44\.css\?v=44\.0\.0/);
-    const version = '62.1.0';
+    const version = '62.2.0';
     const script = [...doc.scripts].find(s=>s.getAttribute('src')?.includes('/assets/js/site.js?'));
     assert.ok(script && script.getAttribute('src').endsWith('/assets/js/site.js?v='+version),p+' missing current site.js');
     if (!p.includes('/story/') && !p.includes('/programs/')) {

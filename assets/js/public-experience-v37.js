@@ -9,6 +9,11 @@
   const CODES=['welcome','snowy','colors','teddy','story-book'];
   const ART={welcome:'welcome.webp',snowy:'snowy.webp',colors:'colors.webp',
     teddy:'teddy.webp','story-book':'story-book.webp'};
+  const DESCRIPTIONS={
+    welcome:'부드러운 천과 촉감 공이 담긴 바구니',snowy:'눈 덮인 나무 사이에 빨간 목도리를 두른 눈사람',
+    colors:'네 가지 색 물감이 놓인 팔레트와 붓',teddy:'초록 목도리를 두른 곰 인형과 나무 블록',
+    'story-book':'나무와 노란 새가 펼쳐진 그림책'
+  };
   const TONES=['tone-ivory','tone-sage','tone-gold'];
   let loaded=false,finished=false;
   const $=selector=>document.querySelector(selector);
@@ -37,8 +42,8 @@
   }
   function art(card,idx,isHome) {
     const image=document.createElement('img');
-    image.alt=card.title+' 체험 테마 일러스트';
-    image.src=(isHome?'../':'../../')+'assets/img/'+ART[card.image];
+    image.alt=DESCRIPTIONS[card.image];
+    image.src=(isHome?'':'../')+'illustrations/'+ART[card.image];
     image.width=isHome?280:390;image.height=isHome?190:265;
     image.loading='lazy';image.decoding='async';
     const wrapper=document.createElement('div');
@@ -95,8 +100,8 @@
         ['.scene-welcome img','.scene-snow img','.scene-colors img'].forEach((selector,i)=>{
           const picture=hero.querySelector(selector);
           if(picture){
-            picture.src='../../assets/img/'+ART[t.cards[i].image];
-            picture.alt=t.cards[i].title+' 체험 테마 일러스트';
+            picture.src='../illustrations/'+ART[t.cards[i].image];
+            picture.alt=DESCRIPTIONS[t.cards[i].image];
           }
         });
       }

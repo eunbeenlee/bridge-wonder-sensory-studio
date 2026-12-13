@@ -50,7 +50,26 @@
         activate(next); tabs[next].focus();
       });
     });
+    // A link from a home age card should reveal the matching panel.
     const ageFinder = document.querySelector('[data-age-finder]');
+    const selector = tabs[0].closest('.stage-selector');
+    const hint = document.querySelector('.stage-scroll-hint');
+    const setExamplesVisible = visible => {
+      if (selector) selector.hidden = !visible;
+      if (hint) hint.hidden = !visible;
+    };
+    const followStageLink = () => {
+      const idx = tabs.findIndex(tab => tab.id && '#' + tab.id === location.hash);
+      if (idx < 0) return;
+      setExamplesVisible(true);
+      if (ageFinder) {
+        ageFinder.reset();
+        ageFinder.querySelector('[data-age-result]').textContent = '';
+      }
+      activate(idx);
+    };
+    window.addEventListener('hashchange', followStageLink);
+    followStageLink();
     if (ageFinder) {
       ageFinder.hidden = false;
       const monthInput = ageFinder.querySelector('#child-months');
@@ -63,6 +82,7 @@
         });
       });
       monthInput.addEventListener('input', () => {
+        setExamplesVisible(true);
         result.classList.remove('is-error');
         result.textContent = '';
       });
@@ -83,12 +103,26 @@
           chat.textContent = '네이버 톡톡 상담';
           chat.style.textDecoration = 'underline';
           result.appendChild(chat);
+          // Never leave an older child's selected example under this result.
+          setExamplesVisible(false);
+          const show = document.createElement('button');
+          show.type = 'button';
+          show.textContent = '7~48개월 놀이 예시 보기';
+          show.addEventListener('click', () => {
+            setExamplesVisible(true);
+            monthInput.value = '';
+            result.textContent = '';
+            activate(0);
+            tabs[0].focus();
+          });
+          result.appendChild(show);
           return;
         }
+        setExamplesVisible(true);
         const idx = month <= 12 ? 0 : month <= 18 ? 1 : month <= 24 ? 2 : month <= 35 ? 3 : 4;
         activate(idx);
         result.classList.remove('is-error');
-        const stageName = ['감각 중심 상호작용', '시범과 반복', '선택과 모방', '분류와 탐색', '이야기 확장'][idx];
+        const stageName = ['첫 감각', '첫 움직임', '첫 표현', '작은 탐험', '이야기 놀이'][idx];
         result.textContent = `${month}개월 아이를 위한 ‘${stageName}’ 수업 예시입니다. 같은 월간 주제를 아이의 발달에 맞춰 경험합니다.`;
         tabs[idx].focus({ preventScroll: true });
       });
