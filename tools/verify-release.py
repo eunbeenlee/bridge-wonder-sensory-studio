@@ -35,6 +35,12 @@ REVIEWED_STAFF_STYLES = {
     "assets/css/staff-wonder-v60.css": "dfa1ba6be79c274ca241e094b3c094d63bbae290"
 }
 ALLOWED_THEME_ADDITIONS = {"assets/img/brand-mark.webp", "assets/img/bridge-wonder-logo.webp", "assets/css/administration-payroll.css", "assets/css/staff-ux-v31.css", "assets/css/staff-enterprise-v33.css", "assets/css/staff-polish-v34.css", "assets/css/sensory-polish-v35.css", "assets/css/staff-academic-v37.css", "assets/css/staff-compliance-v32.css", "assets/css/staff-sensory-v39.css", "assets/css/staff-enterprise-v40.css", "assets/css/sensory-family-v44.css", "assets/css/staff-finance-v49.css", "assets/css/staff-content-v51.css", "assets/css/staff-content-v52.css", "assets/css/staff-fresh-v52.css", "assets/css/staff-modern-v53.css", "assets/css/staff-workspace-v57.css", "assets/img/staff-v52-beaver.webp", "assets/img/staff-brand-mark.png"}
+# Reviewed assets for the public Bridge Wonder studio. Keep the baseline intact.
+ALLOWED_THEME_ADDITIONS.update({
+    "assets/css/studio.css",
+    "assets/img/wonder-book-small.webp",
+    "assets/img/wonder-book.webp",
+})
 errors: list[str] = []
 stats: Counter = Counter()
 
@@ -329,6 +335,11 @@ def main() -> int:
     check_scripts(scripts)
     check_generated_layout()
     check_theme(args.theme_base, paths)
+    # Guard against changing a template without rebuilding the public pages.
+    rendered = subprocess.run([sys.executable, str(ROOT / "tools/studio/render.py"), "--check"],
+                              cwd=ROOT, capture_output=True, text=True)
+    if rendered.returncode:
+        error("public studio", rendered.stderr.strip() or "template check failed")
     print(json.dumps({"check": "Bridge Wonder offline release", "passed": not errors,
                       "counts": dict(sorted(stats.items())), "errors": len(errors)}, ensure_ascii=False))
     if errors:

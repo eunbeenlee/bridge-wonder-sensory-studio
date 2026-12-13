@@ -38,7 +38,7 @@
   function art(card,idx,isHome) {
     const image=document.createElement('img');
     image.alt=card.title+' 체험 테마 일러스트';
-    image.src=(isHome?'../':'../../')+'assets/img/'+ART[card.image];
+    image.src='/assets/img/'+ART[card.image];
     image.width=isHome?280:390;image.height=isHome?190:265;
     image.loading='lazy';image.decoding='async';
     const wrapper=document.createElement('div');
@@ -82,13 +82,15 @@
         label=experiences.querySelector('.eyebrow'),
         grid=experiences.querySelector('.experience-cards'),
         hero=$('.experience-hero');
-      if(heading)heading.textContent=year+'년 '+month+'월 체험 테마';
-      if(label)label.textContent='MONTHLY EXPERIENCES · '+t.month;
+      if(heading)heading.textContent=hero?'이번 달에 만나는 세 가지 놀이':(t.heading||month+'월 체험 테마');
+      if(label)label.textContent=year+'년 '+month+'월 · 체험 테마';
       if(grid)grid.replaceChildren(...t.cards.map((x,i)=>card(x,i,false)));
       if(hero){
         const title=hero.querySelector('h1'),subtitle=hero.querySelector('p'),eyebrow=hero.querySelector('.eyebrow');
         if(title)title.textContent=t.heading||month+'월, 원더의 새로운 놀이';
         if(subtitle)subtitle.textContent=t.intro;
+        const cover=hero.querySelector('.plate');
+        if(cover)cover.src='/assets/img/'+ART[t.cards[0].image];
         if(eyebrow)eyebrow.textContent=t.month+' · BRIDGE WONDER';
         // The illustrated hero must match the three published cards. Do not
         // overwrite price or promotion terms (those are managed separately).
@@ -100,7 +102,7 @@
           }
         });
       }
-      document.title=year+'년 '+month+'월 체험 테마 | 브릿지 원더';
+      if(hero)document.title=year+'년 '+month+'월 체험 테마 | 브릿지원더';
     }
     document.documentElement.dataset.bwExperienceMonth=t.month;
   }

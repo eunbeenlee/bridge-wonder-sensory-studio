@@ -78,12 +78,15 @@
     const heading=document.createElement('strong');heading.textContent=headline;
     const paragraph=document.createElement('div');paragraph.textContent=description;
     feedback.append(heading,paragraph);
+    if (state!=='pending' && (inFlight || state==='error')) {
+      feedback.scrollIntoView?.({block:'nearest'});
+    }
   }
   function setBusy(busy){
     inFlight=busy;
     btn.disabled=busy;
     btn.setAttribute('aria-busy',String(busy));
-    btn.textContent=busy?'접수 상태를 확인하고 있습니다…':'간편 상담·등록 신청하기 →';
+    btn.textContent=busy?'접수 상태를 확인하고 있습니다…':'상담 신청하기';
   }
   function makeRequestId(){
     if(window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID().replace(/-/g,'');
@@ -97,7 +100,7 @@
     if(confirmed || !data || data.requestId!==activeId || data.state!=='saved' || !/^BW-[A-Z0-9]{12}$/.test(String(data.receipt||'')))return;
     confirmed=true;
     lastSubmission='';
-    render('success','상담·등록 신청이 접수되었습니다.', '접수번호 '+data.receipt+' · 담당자가 수업 횟수와 시간을 협의한 뒤 안내합니다. 신청만으로 수강이 확정되지는 않습니다.');
+    render('success','상담 신청이 접수되었습니다.', '접수번호 '+data.receipt+' · 담당자가 수업 횟수와 시간을 협의한 뒤 안내합니다. 신청만으로 수강이 확정되지는 않습니다.');
     setBusy(false);
     recheck.hidden=true;
     form.dispatchEvent(new Event('bw-inquiry-confirmed'));
@@ -173,7 +176,7 @@
     event.preventDefault();
     if(inFlight)return;
     if(updateEarly() && earlyPanel){earlyPanel.querySelector('a').focus();return;}
-    if(!validEndpoint){render('error','온라인 상담 접수를 준비 중입니다.','전화 010-2693-2471 또는 Instagram DM으로 문의해 주세요.');return;}
+    if(!validEndpoint){render('error','온라인 상담 접수를 준비 중입니다.','네이버 스마트콜 0507-1336-2471 또는 Instagram DM으로 문의해 주세요.');return;}
     if(!form.reportValidity())return;
     const input=payloadFromForm();
     if(!input.valid){render('error','입력 내용을 다시 확인해 주세요.','보호자 성함과 휴대전화, 아이 이름·월령(7~48개월), 필수 동의를 확인해 주세요.');return;}
@@ -241,6 +244,7 @@
   });
 
   if(validEndpoint){
+    btn.disabled=false;
     try {
       const previous=sessionStorage.getItem('bw_last_inquiry_id');
       if(/^[a-f0-9]{32}$/.test(previous||'')){
