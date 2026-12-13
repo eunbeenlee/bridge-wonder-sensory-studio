@@ -21,8 +21,8 @@
   color: var(--forest);
 }
 .page-wonder .hero-floating { align-self: end; }
-.page-wonder .hero-floating-left { justify-self: end; }
-.page-wonder .hero-floating-right { justify-self: start; width: min(100%, 172px); }
+.page-wonder .hero-floating-left { justify-self: end; transform: translateX(13%); }
+.page-wonder .hero-floating-right { justify-self: start; transform: translateX(-13%); width: min(100%, 172px); }
 .page-wonder .hero-floating img { max-height: 124px; }
 .page-wonder .hero-floating-right img { max-height: 110px; }
 .page-wonder .hero-visual-logo { width: min(100%, 425px); max-width: 94%; }
@@ -35,6 +35,9 @@
 .page-wonder .age-mini strong { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--sage); }
 .page-wonder .age-mini p,
 .page-wonder .stage-tab:not(.is-active) { color: var(--olive); }
+.page-wonder .location-map .map-caption { color: var(--forest); }
+.page-wonder .location-map:is(:hover, :focus-visible) .map-caption { text-decoration: underline; text-underline-offset: 4px; }
+.page-wonder .location-map:focus-visible { outline-offset: -4px; }
 .page-wonder .stage-art { padding-inline: clamp(30px, 4vw, 58px); }
 .page-wonder .stage-art img { width: 100%; height: 80%; }
 .page-wonder .stage-arc { top: 13px; left: 15px; font-size: 21px; letter-spacing: 0; color: var(--olive); }
@@ -51,6 +54,9 @@
   text-decoration: underline;
 }
 .page-wonder .stage-scroll-hint[hidden], .page-wonder .stage-selector[hidden] { display: none; }
+@media (min-width: 601px) and (max-width: 840px) {
+  .page-wonder .nav-toggle { background: var(--cream); border-radius: 12px; }
+}
 @media (max-width: 1050px) {
   .page-wonder .hero-floating img { max-height: 106px; }
   .page-wonder .hero-floating-right img { max-height: 94px; }
@@ -68,10 +74,26 @@
   .page-wonder .hero-visual-bottom span:first-child { font-size: 13px; }
   .page-wonder .hero-visual-bottom span:last-child { font-size: 12px; }
   .page-wonder .hero-mini-label { font-size: 11px; }
+  .page-wonder .stage-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding: 0;
+  }
+  .page-wonder .stage-tab {
+    min-width: 0;
+    min-height: 62px;
+    padding: 9px 1px;
+    font-size: clamp(13px, 3.8vw, 16px);
+    line-height: 1.4;
+    white-space: nowrap;
+    outline-offset: -3px;
+  }
+  .page-wonder .stage-tab small { font-size: 11px; }
   .page-wonder .stage-art { padding-inline: 36px; }
   .page-wonder .stage-arc { top: 12px; left: 12px; font-size: 16px; }
   .page-wonder .announcement-inner > span { gap: 5px; font-size: 10px; letter-spacing: -.025em; }
-  .page-wonder .announcement-inner b { display: inline; font-size: 10px; }
+  .page-wonder .announcement-inner b { display: inline; font-size: 10px; letter-spacing: 0; }
 }
 /* Use the same transparent asset for the full mark and for its type.
    The wordmark follows the background luminance without changing the maple or arch. */
