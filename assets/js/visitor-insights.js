@@ -4,7 +4,7 @@
   if (location.hostname !== 'bridgewonder.bridgeacademy.co.kr' || navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
   const pages = {'/':'brand','/academy/':'academy','/sensory-studio/':'home','/sensory-studio/story/':'story',
     '/sensory-studio/programs/':'programs','/sensory-studio/experience/':'experience',
-    '/sensory-studio/first-visit/':'experience',
+    '/sensory-studio/first-visit/':'experience','/sensory-studio/play/':'experience',
     '/sensory-studio/visit/':'visit','/sensory-studio/enroll/':'enroll','/sensory-studio/privacy/':'privacy'};
   const page = pages[location.pathname.replace(/\/index\.html$/, '/')];
   if (!page) return;
