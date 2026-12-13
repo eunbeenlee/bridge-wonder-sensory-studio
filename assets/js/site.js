@@ -193,7 +193,7 @@
       <button class="bw-open-close-icon" type="button" data-bw-close aria-label="팝업 닫기">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
-      <img class="bw-open-logo" src="/assets/img/bridge-wonder-logo.webp" width="170" height="81" alt="Bridge Wonder Sensory Play Studio">
+      <span class="bw-open-logo studio-logo"><img src="/assets/img/bridge-wonder-logo.webp" width="170" height="81" alt="Bridge Wonder Sensory Play Studio"></span>
       <p class="bw-open-kicker">OPENING NOTICE</p>
       <p class="bw-open-date">JANUARY · 2027</p>
       <h2 id="bw-open-title" class="bw-open-title">2027년 1월<br><em>오픈 예정</em></h2>

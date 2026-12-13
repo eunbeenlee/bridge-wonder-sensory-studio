@@ -36,6 +36,41 @@ test('all public sensory pages provide consistent age, child and parent limits',
   assert.match(portal,/아이 최대 4명/);
   assert.match(read('assets/js/site.js'),/한 회차 아이 최대 4명/);
 });
+test('age cards open their numbered examples and do not suggest a class before seven months',()=>{
+  const url='https://bridgewonder.bridgeacademy.co.kr/sensory-studio/';
+  const home=new JSDOM(read(pages[0]),{url});
+  const links=Array.from(home.window.document.querySelectorAll('.age-mini[href]'));
+  assert.equal(links.length,5);
+  for (const [i,link] of links.entries()) {
+    const dom=new JSDOM(read(pages[1]),{url:link.href,runScripts:'outside-only'});
+    const window=dom.window, doc=window.document;
+    assert.equal(window.location.pathname,'/sensory-studio/programs/');
+    window.eval(read('assets/js/site.js'));
+    const tab=doc.getElementById(window.location.hash.slice(1));
+    assert.equal(tab.getAttribute('aria-selected'),'true');
+    assert.equal(tab.textContent,link.querySelector('b').textContent+'개월');
+    const panel=doc.getElementById(tab.getAttribute('aria-controls'));
+    assert.equal(panel.hidden,false);
+    assert.equal(panel.querySelector('.stage-arc').textContent,'0'+(i+1));
+    assert.equal(doc.querySelectorAll('[data-stage-panel]:not([hidden])').length,1);
+    const form=doc.querySelector('[data-age-finder]'), month=doc.querySelector('#child-months');
+    const lookup=m=>{
+      month.value=String(m);
+      month.dispatchEvent(new window.Event('input',{bubbles:true}));
+      form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+    };
+    lookup(6);
+    assert.ok(doc.querySelector('.stage-selector').hidden);
+    assert.equal(doc.querySelector('[data-age-result] a').href,'https://talk.naver.com/W17X6OA');
+    for(const m of [[7,12],[13,18],[19,24],[25,35],[36,48]][i]) {
+      lookup(m);
+      assert.ok(!doc.querySelector('.stage-selector').hidden);
+      assert.equal(tab.getAttribute('aria-selected'),'true');
+    }
+    dom.window.close();
+  }
+  home.window.close();
+});
 test('intake remains consultation-only, no automatic booking',()=>{
   const visit=read('sensory-studio/visit/index.html');
   assert.ok(visit.includes('id="online-inquiry"'));

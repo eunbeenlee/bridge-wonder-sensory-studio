@@ -1,16 +1,6 @@
 /* Keep the original cream and sage print colors in Android auto dark mode. */
 :root { color-scheme: only light; }
 
-/* A soft paper ground inside the transparent mark keeps the lettering legible
-   even in readers that recolor the page independently of the color scheme. */
-.hero-visual-logo img,
-.story-logo-scene img,
-.wonder-art > img,
-.bw-open-card .bw-open-logo {
-  background: url("paper.svg") center / contain no-repeat;
-  mix-blend-mode: normal;
-  height: auto;
-}
 .page-wonder .intro-collage img { mix-blend-mode: normal; opacity: 1; }
 .wonder-art .portal-cutout {
   width: min(21%, 122px);
@@ -82,4 +72,41 @@
   .page-wonder .stage-arc { top: 12px; left: 12px; font-size: 16px; }
   .page-wonder .announcement-inner > span { gap: 5px; font-size: 10px; letter-spacing: -.025em; }
   .page-wonder .announcement-inner b { display: inline; font-size: 10px; }
+}
+/* Use the same transparent asset for the full mark and for its type.
+   The wordmark follows the background luminance without changing the maple or arch. */
+.studio-logo { position: relative; display: block; mix-blend-mode: normal; }
+.wonder-art .studio-logo { width: min(65%, 365px); }
+.story-logo-scene .studio-logo { width: min(90%, 450px); }
+.studio-logo > img, .story-logo-scene .studio-logo > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 860 / 410;
+  object-fit: contain;
+}
+@media (max-width: 840px) { .story-logo-scene .studio-logo { width: 70%; } }
+@media (max-width: 600px) {
+  .story-logo-scene .studio-logo { width: 87%; }
+  .wonder-art .studio-logo { width: min(70%, 300px); }
+}
+@supports (mix-blend-mode: difference) and (clip-path: inset(0)) {
+  @media screen and (forced-colors: none) {
+    .page-wonder .hero-visual-logo { z-index: auto; }
+    .studio-logo > img { clip-path: inset(0 0 42%); }
+    .studio-logo::before,
+    .studio-logo::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      clip-path: inset(58% 0 0);
+      background: url("../../assets/img/bridge-wonder-logo.webp") center / contain no-repeat;
+    }
+    .studio-logo::before {
+      filter: brightness(0) invert(1);
+      mix-blend-mode: difference;
+    }
+    .studio-logo::after { filter: brightness(1.8); opacity: .5; }
+  }
 }
