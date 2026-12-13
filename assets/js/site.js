@@ -1,138 +1,219 @@
-/* Public studio interactions. Navigation and directions remain normal links. */
-(() => {
+(function () {
   'use strict';
-  const one = selector => document.querySelector(selector);
-  const notice = one('[data-notice]');
-  const koreaDay = () => new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-  const active = koreaDay() <= '2027-01-30';
-  if (koreaDay() >= '2027-03-01') document.querySelectorAll('[data-term]').forEach(el=>{ el.hidden=true; });
-  if (!active) document.querySelectorAll('[data-campaign]').forEach(el=>{ el.hidden=true; });
-  if (notice && active) {
-    let muted=false;
-    const key='wonder:notice:202701';
-    try { muted=localStorage.getItem(key)===koreaDay(); } catch {}
-    notice.hidden=muted;
-    notice.querySelector('[data-dismiss]').addEventListener('click',()=>{
-      notice.hidden=true;
-      try { localStorage.setItem(key,koreaDay()); } catch {}
-      one('.mast .identity')?.focus({preventScroll:true});
-    });
-  }
-
-  const topbar=one('.mast'), menu=one('#site-navigation'), toggle=one('.burger');
-  if (menu && toggle) {
-    const mobile=window.matchMedia('(max-width: 1020px)');
-    function display(open) {
-      topbar.classList.toggle('expanded',open);
-      toggle.setAttribute('aria-expanded',String(open));
-      toggle.setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');
-      toggle.hidden=!mobile.matches;
-      menu.hidden=mobile.matches && !open;
-    }
-    const close=()=>display(false);
-    close();
-    toggle.addEventListener('click',()=>{
-      if (menu.hidden) {
-        display(true);
-        menu.querySelector('a').focus({preventScroll:true});
-      } else close();
-    });
-    menu.addEventListener('click',e=>{ if(e.target.closest('a'))close(); });
-    document.addEventListener('click',e=>{if(!topbar.contains(e.target))close();});
-    document.addEventListener('focusin',e=>{if(!topbar.contains(e.target))close();});
-    document.addEventListener('keydown',e=>{
-      if (e.key==='Escape' && topbar.classList.contains('expanded')) {
-        close();toggle.focus();
+  const navToggle = document.querySelector('.nav-toggle');
+  const siteNav = document.querySelector('.site-nav');
+  const navScrim = document.querySelector('.nav-scrim');
+  if (navToggle && siteNav) {
+    const update = (open) => {
+      const next = Boolean(open && window.innerWidth <= 840);
+      siteNav.classList.toggle('is-open', next);
+      document.body.classList.toggle('nav-open', next);
+      navToggle.setAttribute('aria-expanded', String(next));
+      navToggle.setAttribute('aria-label', next ? '메뉴 닫기' : '메뉴 열기');
+      if (navScrim) navScrim.hidden = !next;
+    };
+    navToggle.addEventListener('click', () => update(!siteNav.classList.contains('is-open')));
+    siteNav.querySelectorAll('a').forEach(a => a.addEventListener('click', () => update(false)));
+    if (navScrim) navScrim.addEventListener('click', () => update(false));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && siteNav.classList.contains('is-open')) {
+        update(false); navToggle.focus();
       }
     });
-    if (mobile.addEventListener) mobile.addEventListener('change',close);
-    else mobile.addListener(close);
-    window.addEventListener('pageshow',close);
+    window.addEventListener('resize', () => { if (window.innerWidth > 840) update(false); });
   }
-
-  // One selection drives both the keyboard tabs and month finder.
-  const tabs=[...document.querySelectorAll('[data-stage-tab]')];
-  const panels=[...document.querySelectorAll('[data-stage-panel]')];
-  const finder=one('[data-age-finder]');
-  if (tabs.length && panels.length===tabs.length && finder) {
-    const age=one('#child-months'), note=one('[data-age-result]');
-    function choose(n) {
-      tabs.forEach((tab,i)=>{
-        tab.setAttribute('aria-selected',String(i===n));
-        tab.tabIndex=i===n?0:-1;
-        panels[i].hidden=i!==n;
+  const tabs = Array.from(document.querySelectorAll('[data-stage-tab]'));
+  const panels = Array.from(document.querySelectorAll('[data-stage-panel]'));
+  if (tabs.length && panels.length) {
+    const activate = idx => {
+      tabs.forEach((tab, i) => {
+        const selected = i === idx;
+        tab.classList.toggle('is-active', selected);
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
       });
-    }
-    function manual(n) {
-      age.value='';
-      note.textContent='';
-      choose(n); tabs[n].focus({preventScroll:true});
-    }
-    tabs.forEach((tab,i)=>{
-      tab.addEventListener('click',()=>manual(i));
-      tab.addEventListener('keydown',e=>{
-        const keys={Home:0,End:tabs.length-1,ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length};
-        if (Object.hasOwn(keys,e.key)){e.preventDefault();manual(keys[e.key]);}
+      panels.forEach((panel, i) => { panel.hidden = (i !== idx); });
+      if (tabs[idx] && tabs[idx].scrollIntoView && window.innerWidth < 600) {
+        // Horizontal tab list only: avoid changing vertical page scroll.
+        const scroller = tabs[idx].closest('.stage-tabs');
+        if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+          scroller.scrollTo({ left: tabs[idx].offsetLeft - scroller.offsetLeft - 24, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }
+      }
+    };
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => activate(idx));
+      tab.addEventListener('keydown', evt => {
+        if (evt.key !== 'ArrowRight' && evt.key !== 'ArrowLeft' && evt.key !== 'Home' && evt.key !== 'End') return;
+        evt.preventDefault();
+        const next = evt.key === 'Home' ? 0 : evt.key === 'End' ? tabs.length - 1 : (idx + (evt.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        activate(next); tabs[next].focus();
       });
     });
-    finder.hidden=false;
-    choose(0);
-    age.addEventListener('input',()=>{note.textContent='';});
-    finder.addEventListener('submit',e=>{
-      e.preventDefault();
-      const month=age.valueAsNumber;
-      if(!Number.isInteger(month)||month<0||month>48){
-        note.textContent='0~48개월 사이의 월령을 숫자로 입력해 주세요.'; age.focus(); return;
-      }
-      if(month<7){
-        const talk=one('a[href^="https://talk.naver.com/"]').cloneNode(false);
-        talk.className='line-link'; talk.textContent='네이버 톡톡 상담';
-        note.replaceChildren('체험 참여는 7개월부터예요. 첫 수업 시기를 문의해 주세요. ',talk);
-        return;
-      }
-      const n=[12,18,24,35,48].findIndex(end=>month<=end);
-      choose(n);
-      note.textContent=month+'개월 아이의 놀이 예시예요.';
-      tabs[n].focus({preventScroll:true});
-      tabs[n].closest('[role="tablist"]').scrollIntoView({block:'nearest'});
-    });
-  }
-
-  async function copy(value,feedback,message) {
-    try { await navigator.clipboard.writeText(value); feedback.textContent=message; }
-    catch {
-      const field=document.createElement('input');
-      field.readOnly=true; field.value=value; field.setAttribute('aria-label','직접 복사할 내용');
-      feedback.replaceChildren('아래 내용을 길게 눌러 복사해 주세요.',field);
-      field.focus(); field.select();
-    }
-  }
-  const address=one('[data-copy-address]');
-  if(address){
-    address.hidden=false;
-    address.addEventListener('click',()=>copy(address.dataset.copyAddress,one('.copy-feedback'),'상가 호수까지 주소를 복사했어요.'));
-  }
-  const urlButton=one('[data-copy-url]'), share=one('[data-share]');
-  if (urlButton && share) {
-    const url=one('link[rel=canonical]').href;
-    const feedback=one('.share-message');
-    const copyUrl=()=>copy(url,feedback,'링크를 복사했어요.');
-    urlButton.hidden=false;
-    urlButton.addEventListener('click',copyUrl);
-    if(navigator.share) {
-      share.hidden=false;
-      share.addEventListener('click',async()=>{
-        feedback.textContent='';
-        try {await navigator.share({title:document.title,url});}
-        catch(err){if(err.name!=='AbortError')copyUrl();}
+    const ageFinder = document.querySelector('[data-age-finder]');
+    if (ageFinder) {
+      ageFinder.hidden = false;
+      const monthInput = ageFinder.querySelector('#child-months');
+      const result = ageFinder.querySelector('[data-age-result]');
+      tabs.forEach(tab => {
+        const clearResult = () => {monthInput.value=''; result.textContent='';};
+        tab.addEventListener('click',clearResult);
+        tab.addEventListener('keydown',e=>{
+          if (['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) clearResult();
+        });
+      });
+      monthInput.addEventListener('input', () => {
+        result.classList.remove('is-error');
+        result.textContent = '';
+      });
+      ageFinder.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const month = Number(monthInput.value);
+        if (!monthInput.value.trim() || !Number.isInteger(month) || month < 0 || month > 48) {
+          result.classList.add('is-error');
+          result.textContent = '0~48개월 사이의 월령을 입력해 주세요.';
+          monthInput.focus();
+          return;
+        }
+        if (month < 7) {
+          result.classList.remove('is-error');
+          result.textContent = '0~6개월은 첫 수업 시기를 먼저 상담해 주세요. ';
+          const chat = document.createElement('a');
+          chat.href = 'https://talk.naver.com/W17X6OA';
+          chat.textContent = '네이버 톡톡 상담';
+          chat.style.textDecoration = 'underline';
+          result.appendChild(chat);
+          return;
+        }
+        const idx = month <= 12 ? 0 : month <= 18 ? 1 : month <= 24 ? 2 : month <= 35 ? 3 : 4;
+        activate(idx);
+        result.classList.remove('is-error');
+        const stageName = ['감각 중심 상호작용', '시범과 반복', '선택과 모방', '분류와 탐색', '이야기 확장'][idx];
+        result.textContent = `${month}개월 아이를 위한 ‘${stageName}’ 수업 예시입니다. 같은 월간 주제를 아이의 발달에 맞춰 경험합니다.`;
+        tabs[idx].focus({ preventScroll: true });
       });
     }
   }
-  // Keep mobile contact controls clear of the keyboard and the form action.
-  const form=one('[data-wonder-inquiry]');
-  if(form && 'IntersectionObserver' in window){
-    new IntersectionObserver(([entry])=>{
-      document.body.classList.toggle('at-form',entry.isIntersecting);
-    },{rootMargin:'-60px 0px -65px 0px'}).observe(form);
+  document.querySelectorAll('[data-copy-address]').forEach(button => button.addEventListener('click', async () => {
+    const value = button.getAttribute('data-copy-address');
+    const message = document.querySelector('.copy-feedback');
+    try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard unsupported');
+      await navigator.clipboard.writeText(value);
+      if (message) message.textContent = '주소를 복사했습니다.';
+    } catch (_error) {
+      try {
+        const input = document.createElement('textarea');
+        input.value = value;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('copy command unavailable');
+        if (message) message.textContent = '주소를 복사했습니다.';
+      } catch (_fallbackError) {
+        if (message) message.textContent = '주소: ' + value + ' (직접 선택해 복사해 주세요.)';
+      }
+    }
+  }));
+})();
+
+/* Bridge Wonder opening notice · theme-matched · v3: close does not suppress refresh */
+(function () {
+  'use strict';
+  const pathname = location.pathname.replace(/\/index\.html$/i,'/').replace(/\/*$/, '/');
+  if (!(pathname === '/' || pathname.startsWith('/sensory-studio/'))) return;
+  if (/^\/sensory-studio\/(enroll|privacy|first-visit|play)\//.test(pathname)) return;
+  if (Date.now() >= Date.parse('2027-02-01T00:00:00+09:00')) return;
+
+  const NAV_SKIP_KEY='bw-open-2027-skip-next-route-v3';
+  const DAY_KEY='bw-open-2027-hidden-today-brand-v2';
+  const sessionStore=(()=>{try{return window.sessionStorage;}catch(_){return null;}})();
+  const localStore=(()=>{try{return window.localStorage;}catch(_){return null;}})();
+  const storeRead=(store,key)=>{try{return store ? store.getItem(key) : null;}catch(_){return null;}};
+  const storeWrite=(store,key,value)=>{try{if(store)store.setItem(key,value);}catch(_){}};
+  // Only suppress the popup once immediately after its CTA navigates to a new page.
+  // Normal close/X/Escape/backdrop must NEVER persist a hidden flag.
+  const navSkipPath=storeRead(sessionStore,NAV_SKIP_KEY);
+  if (navSkipPath === pathname) {
+    try { if (sessionStore) sessionStore.removeItem(NAV_SKIP_KEY); } catch (_) {}
+    return;
   }
+  const hideUntil=Number(storeRead(localStore,DAY_KEY)||0);
+  if (hideUntil && Date.now()<hideUntil) return;
+  // Only show the original notice on entry or refresh, never over a linked section.
+  if (location.hash && document.getElementById(location.hash.slice(1))) return;
+  const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+  if (navigation?.type !== 'reload' && document.referrer) {
+    try { if (new URL(document.referrer).origin === location.origin) return; } catch (_) {}
+  }
+
+  const modal=document.createElement('div');
+  modal.className='bw-open-layer';
+  modal.id='bw-open-2027';
+  modal.innerHTML=`
+    <section class="bw-open-card" role="dialog" aria-modal="true" aria-labelledby="bw-open-title" aria-describedby="bw-open-desc">
+      <button class="bw-open-close-icon" type="button" data-bw-close aria-label="팝업 닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <img class="bw-open-logo" src="/assets/img/bridge-wonder-logo.webp" width="170" height="81" alt="Bridge Wonder Sensory Play Studio">
+      <p class="bw-open-kicker">OPENING NOTICE</p>
+      <p class="bw-open-date">JANUARY · 2027</p>
+      <h2 id="bw-open-title" class="bw-open-title">2027년 1월<br><em>오픈 예정</em></h2>
+      <p id="bw-open-desc" class="bw-open-description">작은 호기심이 특별한 발견으로 이어지는 곳.<br><strong>7~48개월 체험 · 한 회차 아이 최대 4명 · 보호자 동반</strong><br>명지 법원 맞은편 · e편한세상 명지 상가 2층 75호</p>
+      <p class="bw-open-subline">1월 12일(화)~30일(토) 중 운영일 · 50분 1회 25,000원</p>
+      <div class="bw-open-actions">
+        <a class="btn btn-dark" href="/sensory-studio/visit/#online-inquiry" data-bw-link>체험수업 상담 신청 <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-outline" href="/sensory-studio/programs/" data-bw-link>프로그램 살펴보기</a>
+      </div>
+      <div class="bw-open-foot">
+        <button type="button" data-bw-today>오늘 하루 보지 않기</button>
+        <button type="button" data-bw-close>닫기</button>
+      </div>
+    </section>`;
+  const priorFocus=document.activeElement;
+  document.body.appendChild(modal);
+  document.documentElement.classList.add('bw-open-locked');
+  const first=modal.querySelector('.bw-open-close-icon');
+  const close=(today)=>{
+    if(today){
+      const now=new Date();
+      const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
+      storeWrite(localStore,DAY_KEY,String(midnight));
+    }
+    document.documentElement.classList.remove('bw-open-locked');
+    document.removeEventListener('keydown',keyHandler);
+    modal.remove();
+    if(priorFocus&&priorFocus.isConnected&&typeof priorFocus.focus==='function'){
+      try{priorFocus.focus({preventScroll:true});}catch(_){priorFocus.focus();}
+    }
+  };
+  function keyHandler(event){
+    if(event.key==='Escape'){event.preventDefault();close(false);return;}
+    if(event.key!=='Tab') return;
+    const controls=[...modal.querySelectorAll('button:not([disabled]),a[href]')];
+    if(!controls.length) return;
+    const firstControl=controls[0],lastControl=controls[controls.length-1];
+    if(event.shiftKey&&document.activeElement===firstControl){event.preventDefault();lastControl.focus();}
+    else if(!event.shiftKey&&document.activeElement===lastControl){event.preventDefault();firstControl.focus();}
+  }
+  document.addEventListener('keydown',keyHandler);
+  modal.querySelectorAll('[data-bw-close]').forEach(b=>b.addEventListener('click',()=>close(false)));
+  modal.querySelector('[data-bw-today]').addEventListener('click',()=>close(true));
+  modal.querySelectorAll('[data-bw-link]').forEach(link=>link.addEventListener('click',()=>{
+    // Prevent a second popup immediately on the CTA destination, but let its next refresh show it.
+    try {
+      const next=new URL(link.href,location.href);
+      if (next.origin===location.origin) {
+        const nextPath=next.pathname.replace(/\/index\.html$/i,'/').replace(/\/*$/, '/');
+        storeWrite(sessionStore,NAV_SKIP_KEY,nextPath);
+      }
+    } catch (_) {}
+  }));
+  modal.addEventListener('click',event=>{if(event.target===modal)close(false);});
+  window.addEventListener('pagehide',()=>{if(modal.isConnected)close(false);},{once:true});
+  first.focus({preventScroll:true});
 })();

@@ -18,8 +18,8 @@
     const term='주 1회 × '+p.weeks+'주';
     const labels={
       home:'정규 과정 '+term+' 총 '+total+'(회당 50분) · 할인 조건은 상담 시 안내',
-      programs:'정규 수업은 '+term+' 총 '+total+'(회당 50분)입니다.',
-      experience:'정규 수업은 '+term+' 총 '+total+'(회당 50분)입니다.',
+      programs:'정규 수업은 '+term+' 총 '+total+'(회당 50분)입니다. 활동별 시간은 아이의 반응과 수업 주제에 맞춰 조정합니다. 2027년 1월 체험수업은 1회 25,000원입니다.',
+      experience:'정규 수업은 '+term+' 총 '+total+'(회당 50분), 1월 체험수업은 1회 25,000원입니다. 실제 예약과 할인 조건은 상담 후 확인해 주세요.',
       term:'정규 과정 · '+p.weeks+'주 / '+p.weeks+'회',
       amount:total,
       summary:'정규 수업은 '+term+' '+total+'입니다. 체험 프로모션과 추가 할인 조건은 상담 시 확인해 주세요.'

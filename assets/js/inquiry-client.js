@@ -78,15 +78,13 @@
     const heading=document.createElement('strong');heading.textContent=headline;
     const paragraph=document.createElement('div');paragraph.textContent=description;
     feedback.append(heading,paragraph);
-    if (state!=='pending' && (inFlight || state==='error')) {
-      feedback.scrollIntoView?.({block:'nearest'});
-    }
+    if (state!=='pending' && (inFlight || state==='error')) feedback.scrollIntoView?.({block:'nearest'});
   }
   function setBusy(busy){
     inFlight=busy;
     btn.disabled=busy;
     btn.setAttribute('aria-busy',String(busy));
-    btn.textContent=busy?'접수 상태를 확인하고 있습니다…':'상담 신청하기';
+    btn.textContent=busy?'접수 상태를 확인하고 있습니다…':'상담 신청하기 →';
   }
   function makeRequestId(){
     if(window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID().replace(/-/g,'');
@@ -176,7 +174,7 @@
     event.preventDefault();
     if(inFlight)return;
     if(updateEarly() && earlyPanel){earlyPanel.querySelector('a').focus();return;}
-    if(!validEndpoint){render('error','온라인 상담 접수를 준비 중입니다.','네이버 스마트콜 0507-1336-2471 또는 Instagram DM으로 문의해 주세요.');return;}
+    if(!validEndpoint){render('error','온라인 상담 접수를 준비 중입니다.','전화 0507-1336-2471 또는 Instagram DM으로 문의해 주세요.');return;}
     if(!form.reportValidity())return;
     const input=payloadFromForm();
     if(!input.valid){render('error','입력 내용을 다시 확인해 주세요.','보호자 성함과 휴대전화, 아이 이름·월령(7~48개월), 필수 동의를 확인해 주세요.');return;}
