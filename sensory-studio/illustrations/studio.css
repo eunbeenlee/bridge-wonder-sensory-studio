@@ -35,9 +35,18 @@
 .page-wonder .age-mini strong { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--sage); }
 .page-wonder .age-mini p,
 .page-wonder .stage-tab:not(.is-active) { color: var(--olive); }
-.page-wonder .location-map .map-caption { color: var(--forest); }
-.page-wonder .location-map:is(:hover, :focus-visible) .map-caption { text-decoration: underline; text-underline-offset: 4px; }
-.page-wonder .location-map:focus-visible { outline-offset: -4px; }
+.page-wonder .location-map .map-caption {
+  inset: 0;
+  display: flex;
+  gap: .35em;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 25px;
+  color: var(--forest);
+  z-index: 3;
+}
+.page-wonder .location-map .map-caption:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+.page-wonder .location-map .map-caption:focus-visible { outline-offset: -4px; }
 .page-wonder .stage-art { padding-inline: clamp(30px, 4vw, 58px); }
 .page-wonder .stage-art img { width: 100%; height: 80%; }
 .page-wonder .stage-arc { top: 13px; left: 15px; font-size: 21px; letter-spacing: 0; color: var(--olive); }
