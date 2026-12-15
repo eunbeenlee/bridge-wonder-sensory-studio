@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="564" viewBox="0 0 720 564" role="img" aria-labelledby="map-title map-desc" lang="ko">
+  <title id="map-title">브릿지원더 명지점 오시는 길</title>
+  <desc id="map-desc">부산 강서구 명지국제2로 80, e편한세상 명지 상가 2층 75호. 명지국제8로 건너 명지1동 행정복지센터 대각선, 부산지방법원 서부지원 맞은편입니다. 주차장 2번 출구 또는 Gate 4 가까운 엘리베이터를 이용하세요.</desc>
+  <defs>
+    <style>
+      text{font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;text-anchor:middle;letter-spacing:-.8px;font-weight:650;fill:#435447}
+      .road{font-size:24px;letter-spacing:.7px;font-weight:600;fill:#5f645c}
+      .landmark{font-size:26px}
+    </style>
+    <g id="tree">
+      <path d="M0 12v7" stroke="#8f996f" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-12 1C-12-9-6-15 0-15S12-8 12 0 6 13 0 13-12 9-12 1" fill="#99b28a"/>
+      <path d="M-7-3q1-5 5-6" fill="none" stroke="#c8d9ad" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="hall" fill="none" stroke="#5b736c" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+      <path d="M-20-4 0-15 20-4Z" fill="#fffdf6"/>
+      <path d="M-14 2v10M-5 2v10M5 2v10M14 2v10M-19 17h38"/>
+    </g>
+    <g id="crosswalk" stroke="#fdfcf5" stroke-width="4" opacity=".96">
+      <path d="M0 0v19M8 0v19M16 0v19M24 0v19M32 0v19M40 0v19"/>
+    </g>
+  </defs>
+  <!-- North is up. Schematic blocks, not a navigation overlay. -->
+  <path fill="#f7f4e9" d="M0 0h720v564H0z"/>
+  <path fill="#e2ecd8" d="M0 0h720v118H0z"/>
+  <path fill="#cbdcbc" d="M406 0h314v119H322Q386 103 406 0Z"/>
+  <path d="M508-12q-25 93-119 139M565 128q19-57 97-58l79-1" fill="none" stroke="#eaf1dd" stroke-width="13"/>
+  <rect x="-11" y="-14" width="293" height="128" rx="24" fill="#dae5df"/>
+  <path fill="#e9e6d9" d="M0 206h181q15 0 15 15v241q0 14-15 14H0z"/>
+  <g fill="#faf8f1" stroke="#dcd9ce" stroke-width="1.6">
+    <rect x="9" y="234" width="77" height="34" rx="8" transform="rotate(35 48 251)"/>
+    <rect x="104" y="234" width="77" height="34" rx="8" transform="rotate(-35 142 251)"/>
+    <rect x="12" y="406" width="77" height="34" rx="8" transform="rotate(35 51 423)"/>
+    <rect x="106" y="406" width="77" height="34" rx="8" transform="rotate(-35 144 423)"/>
+  </g>
+  <rect x="283" y="207" width="461" height="116" rx="20" fill="#f6d8b8"/>
+  <rect x="283" y="345" width="170" height="131" rx="16" fill="#dce7e3"/>
+  <rect x="468" y="345" width="222" height="131" rx="16" fill="#dce7e3"/>
+  <rect x="705" y="345" width="52" height="131" rx="14" fill="#e5e4d9"/>
+  <path d="M0 552h720v12H0z" fill="#e5edd9"/>
+  <g fill="none" stroke="#dfd9c9" stroke-width="64">
+    <path d="M0 160H720M240 160v415M0 516H720"/>
+  </g>
+  <g fill="none" stroke="#fffefb" stroke-width="58">
+    <path d="M0 160H720M240 160v415M0 516H720"/>
+  </g>
+  <circle cx="240" cy="516" r="45" fill="#fffefb" stroke="#dfd9c9" stroke-width="3"/>
+  <path d="M186 516h108M240 465v108M240 160v41M208 160h63" stroke="#fffefb" stroke-width="32"/>
+  <circle cx="240" cy="516" r="20" fill="#becfa6" stroke="#a3b991" stroke-width="2"/>
+  <use href="#crosswalk" x="220" y="205"/>
+  <use href="#crosswalk" x="220" y="451"/>
+  <g stroke="#ede8d9" stroke-width="5" stroke-dasharray="4 5">
+    <path d="M195 137v47m93-47v47M220 207h40M220 454h40"/>
+  </g>
+  <g stroke="#d7d4c3" stroke-width="3" stroke-linecap="round" stroke-dasharray="11 12">
+    <path d="M0 160H162M341 160h57M598 160H720M0 516h169M308 516h70m223 0h119"/>
+  </g>
+  <g>
+    <use href="#tree" x="315" y="75"/><use href="#tree" x="347" y="51"/>
+    <use href="#tree" x="506" y="40"/><use href="#tree" x="536" y="55"/><use href="#tree" x="588" y="27"/>
+    <use href="#tree" x="29" y="286"/><use href="#tree" x="170" y="381"/>
+    <use href="#tree" x="719" y="395"/><use href="#tree" x="690" y="243"/>
+  </g>
+  <g transform="translate(663 57)">
+    <circle r="37" fill="#fffcf3" stroke="#bacbad" stroke-width="1.5"/>
+    <text y="-8" font-size="17" font-weight="800">N</text>
+    <path fill="#445b40" d="M0-4 13 22 0 16-13 22Z"/>
+    <path fill="#90a47e" d="M0-4 13 22 0 16Z"/>
+  </g>
+  <use href="#hall" x="139" y="25"/>
+  <text x="139" y="70" class="landmark">명지1동</text>
+  <text x="139" y="101" class="landmark">행정복지센터</text>
+  <text x="488" y="169" class="road">명지국제8로</text>
+  <text transform="translate(249 337) rotate(-90)" class="road">명지국제2로</text>
+  <text x="490" y="525" class="road">명지국제7로</text>
+  <text x="98" y="328" class="landmark">더샵 명지</text>
+  <text x="98" y="362" font-size="24">2단지</text>
+  <use href="#hall" x="369" y="390"/>
+  <text x="369" y="448" class="landmark">서부지청</text>
+  <use href="#hall" x="579" y="373"/>
+  <text x="579" y="426" class="landmark">부산지방법원</text>
+  <text x="579" y="459" class="landmark">서부지원</text>
+  <g transform="translate(343 262)">
+    <ellipse cy="34" rx="27" ry="8" fill="#dca276"/>
+    <path d="M0 34C-7 25-35 0-35-23a35 35 0 0 1 70 0C35 0 7 25 0 34Z" fill="#cc5730" stroke="#fffaf1" stroke-width="5" stroke-linejoin="round"/>
+    <circle cy="-23" r="13" fill="#fffaf1"/>
+  </g>
+  <text x="526" y="257" style="fill:#2c482f;font-size:40px;font-weight:800;letter-spacing:-1.7px">브릿지원더</text>
+  <text x="527" y="299" style="font-size:25px;fill:#524332;font-weight:700">e편한세상 명지 상가 2층</text>
+</svg>
