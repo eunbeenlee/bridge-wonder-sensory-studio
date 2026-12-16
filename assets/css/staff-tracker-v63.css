@@ -1,0 +1,109 @@
+.bw63{--ink:#233e34;--line:#dfe5dc;--sub:#52665e;color:var(--ink);min-width:0;margin-top:12px;font-size:15px;line-height:1.55}
+.bw63 *{box-sizing:border-box;min-width:0}
+.bw63 [hidden]{display:none!important}
+.bw63 :is(button,select,input,textarea){font:inherit}
+.bw63 button{border:0;cursor:pointer;background:none;color:inherit}
+.bw63 button:disabled{opacity:.58;cursor:wait}
+.bw63 :is(a,button,select,input,textarea):focus-visible{outline:3px solid #4674a2;outline-offset:2px}
+.bw63 :is(h2,h3,p){margin:0}
+.bw63 h2{font-size:clamp(20px,2.6vw,26px);letter-spacing:-.04em;color:var(--ink)}
+.bw63 h3{font-size:18px}
+.bw63 a,.bw63 [data-clear]{color:#215c48;text-underline-offset:3px;text-decoration:underline}
+.bw63 .t63-tabs,.bw63 .t63-actions,.bw63 .t63-head,.bw63 .t63-bottom{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bw63 .t63-tabs{border-bottom:1px solid var(--line);gap:clamp(8px,2vw,24px)}
+.bw63 .t63-tabs button{padding:11px 2px;border-radius:0;border-bottom:3px solid transparent;font-weight:700;color:var(--sub)}
+.bw63 .t63-tabs [aria-pressed=true]{border-bottom-color:#235e49;color:#184c38}
+.bw63 .t63-head,.bw63 .t63-bottom{justify-content:space-between;margin:18px 0 14px}
+.bw63 .t63-info,.bw63 .t63-row small{font-size:13px;color:var(--sub);font-weight:450;display:block;line-height:1.55}
+.bw63 p.t63-info{margin:10px 0}
+.bw63 .t63-light,.bw63 .t63-add{border:1px solid #cbd9ce;background:#fff;padding:9px 14px;font-size:14px;font-weight:700;border-radius:12px;min-height:42px}
+.bw63 .t63-add{background:#225d47;color:#fff;border-color:#225d47}
+.bw63 .t63-cards,.bw63 .t63-filter,.bw63 .t63-grid,.bw63 .t63-row{display:grid;gap:12px;align-items:center}
+.bw63 .t63-cards{grid-template-columns:repeat(5,1fr);margin-bottom:18px}
+.bw63 .t63-cards button{background:#dfeddf;padding:14px 18px;text-align:left;border-radius:16px;line-height:1.35}
+.bw63 .t63-cards button:nth-child(2){background:#f8e4d6}
+.bw63 .t63-cards button:nth-child(3){background:#e3edf6}
+.bw63 .t63-cards button:nth-child(4){background:#eee8f8}
+.bw63 .t63-cards button:nth-child(5){background:#f7ecd0}
+.bw63 .t63-cards span,.bw63 .t63-cards small{font-size:13px;font-weight:600;word-break:keep-all}
+.bw63 .t63-cards strong{display:block;margin-top:5px;font-size:26px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bw63 .t63-cards small{margin-left:4px}
+.bw63 :is(.t63-cards button,.t63-light,.t63-add):hover{filter:brightness(.96)}
+.bw63 .t63-box{border:1px solid var(--line);background:white;padding:clamp(12px,2vw,24px);border-radius:20px;min-width:0}
+.bw63 .t63-box>.t63-head:first-child{margin-top:0}
+.bw63 .t63-filter{grid-template-columns:1.7fr repeat(4,1fr) auto;gap:8px}
+.bw63 .t63-head select{width:auto}
+.bw63 :is(input,select,textarea){width:100%;max-width:100%;background:#fff;color:var(--ink);border:1px solid #ccd9d0;border-radius:10px;min-height:43px;padding:9px 10px;font-size:14px;line-height:1.4;margin:0}
+.bw63 input[readonly]{background:#f3f6f1}
+.bw63 .t63-row{grid-template-columns:1.15fr 1.1fr 1fr 1fr auto;border-top:1px solid #e6ebe3;padding:14px 4px;overflow-wrap:anywhere}
+.bw63 .t63-row strong{font-size:17px}
+.bw63 .t63-row small{margin-top:3px}
+.bw63 .t63-pill{background:#edf3ed;display:inline-block;font-size:13px;border-radius:8px;padding:2px 8px}
+.bw63 .t63-warn{color:#9b3f1c!important;font-weight:700!important}
+.bw63 .t63-scroll{overflow:auto;max-width:100%}
+.bw63 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+.bw63 table :is(td,th){text-align:right;white-space:nowrap;padding:4px 9px;border-bottom:1px solid var(--line)}
+.bw63 table th:first-child{text-align:left;position:sticky;left:0;background:white}
+.bw63 table :is(thead,tfoot) tr>*{background:#eff5ef!important;padding:10px 9px;font-weight:700}
+.bw63 table button{min-width:36px;min-height:36px;padding:2px;color:#215c48}
+.bw63 table button:hover{text-decoration:underline}
+.bw63 dialog.t63-editor{position:fixed;margin:auto;padding:0;border:0;border-radius:22px;color:var(--ink);background:white;width:min(680px,94vw);max-height:92dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 90px #152c2630}
+.bw63 dialog::backdrop{background:#122e2866}
+.bw63 .t63-editor form{display:block;padding:0 clamp(15px,3vw,28px)}
+.bw63 .t63-editor .t63-head,.bw63 .t63-bottom{position:sticky;background:#fff;z-index:2;margin:0;padding:14px 0;top:0;border-bottom:1px solid var(--line)}
+.bw63 .t63-bottom{bottom:0;top:auto;border:0;border-top:1px solid var(--line);font-size:13px}
+.bw63 .t63-bottom .t63-actions{margin-left:auto}
+.bw63 fieldset{border:none;padding:0;margin:22px 0 16px}
+.bw63 legend{font-size:17px;font-weight:750;padding:0;margin-bottom:8px}
+.bw63 .t63-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bw63 .t63-grid label{display:grid;gap:6px;color:var(--ink);font-size:14px;font-weight:650;margin:0}
+.bw63 .t63-grid label>*{font-weight:450}
+.bw63 .t63-full{grid-column:1/-1}
+@media(max-width:1100px){.bw63 .t63-filter{grid-template-columns:repeat(3,1fr)}.bw63 .t63-cards button{padding:12px}}
+@media(max-width:720px){
+.bw63 .t63-cards{grid-template-columns:repeat(6,1fr);gap:7px}
+.bw63 .t63-cards button{grid-column:span 2;padding:10px}
+.bw63 .t63-cards button:nth-child(n+4){grid-column:span 3}
+.bw63 .t63-cards strong{font-size:21px}.bw63 .t63-cards span{font-size:12px}
+.bw63 .t63-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bw63 .t63-filter input{grid-column:1/-1}
+.bw63 .t63-row{grid-template-columns:1fr 1fr;padding:14px 0;gap:10px}
+.bw63 .t63-row>button{grid-column:1/-1}
+.bw63 .t63-tabs{justify-content:space-between;gap:3px;font-size:13px}
+.bw63 .t63-light,.bw63 .t63-add{font-size:13px;padding:8px 10px}
+.bw63 .t63-grid{gap:12px 8px}.bw63 .t63-grid :is(input,select,textarea){font-size:16px;padding:8px}
+.bw63 .t63-editor .t63-bottom{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.bw63 table :is(td,th){padding:3px 5px}
+}
+@media(max-width:380px){.bw63 .t63-grid{grid-template-columns:1fr}.bw63 .t63-tabs{font-size:12px}}
+/* One search control and one workbench link per row on the main Staff shell. */
+#workspace.bw33-ready #bw33SearchToggle{width:auto;min-width:72px;padding:8px 12px;white-space:nowrap}
+#workspace.bw33-ready #bw33SearchToggle::before{content:none}
+#workspace.bw33-ready:has(#bw33SearchToggle) .bw60-find{display:none}
+#workspace.bw33-ready:has(.bw58-nav-hub) .bw60-quick-link[href="/staff/workbench/"]{display:none}
+#workspace.bw33-ready .bw60-quick-list{scroll-snap-type:x proximity}
+#workspace.bw33-ready .bw60-quick-link{scroll-snap-align:start}
+#workspace .bw63 dialog{scroll-padding:76px 0 100px}
+@media(max-width:850px){
+ #workspace.bw33-ready #bw33SearchToggle{font-size:13px;min-height:39px}
+ #workspace.bw33-ready .bw60-quick{padding:4px 7px;margin:6px 12px 0}
+ #workspace.bw33-ready .bw33-primary-groups{scroll-snap-type:x proximity}
+ #workspace.bw33-ready .bw33-group-trigger{scroll-snap-align:start}
+ #workspace.bw33-ready .bw57-nav-group summary{white-space:nowrap;padding:9px 3px;font-size:12px}
+ #workspace.bw33-ready .bw57-nav-group{flex:1 1 auto}
+ #workspace.bw33-ready .bw57-nav-home {flex:0 1 auto}
+ #workspace.bw33-ready #bw57WorkspaceNav{gap:4px;padding:5px}
+ #workspace.bw33-ready .topbar .bw21-topbar-mark{display:none}
+ #workspace.bw33-ready .topbar .bw21-topbar-lockup{gap:0}
+ #workspace.bw33-ready .topbar #topTitle{white-space:normal;font-size:15px;line-height:1.35;word-break:keep-all}
+ #workspace.bw33-ready .content:has(.bw63){padding-top:8px}
+}
+@media(max-width:540px){
+ #workspace.bw33-ready .bw60-quick-list{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4px}
+ #workspace.bw33-ready .bw60-quick-link{font-size:12px;min-width:0;white-space:normal;text-align:center;justify-content:center;line-height:1.25;word-break:keep-all;padding:6px}
+ #workspace.bw33-ready .bw60-quick-link svg,#workspace.bw33-ready .bw60-quick-link:nth-child(n+5){display:none}
+ #workspace.bw33-ready .bw60-quick-list:not(:has([href="/staff/workbench/"])) .bw60-quick-link:nth-child(4){display:none}
+ #workspace.bw33-ready .bw33-primary-groups .bw33-group-trigger{font-size:12px;padding:7px 6px}
+ #workspace.bw33-ready #bw57WorkspaceNav{flex-wrap:wrap}
+ #workspace.bw33-ready .bw57-nav-home{font-size:12px;padding:9px 6px}
+}

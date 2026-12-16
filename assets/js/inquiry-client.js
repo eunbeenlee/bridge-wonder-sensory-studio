@@ -19,7 +19,7 @@
     const n=inquiryConsents.filter(x=>x.checked).length;
     allInquiry.checked=n===inquiryConsents.length;
     allInquiry.indeterminate=n>0 && n<inquiryConsents.length;
-    countInquiry.textContent='총 '+n+'/3개 선택';
+    countInquiry.textContent='총 '+n+'/'+inquiryConsents.length+'개 선택';
   }
   allInquiry.addEventListener('change',()=>{inquiryConsents.forEach(x=>x.checked=allInquiry.checked);syncInquiryConsent();});
   requiredInquiry.addEventListener('click',()=>{inquiryConsents.forEach(x=>x.checked=x.dataset.consentType==='required');syncInquiryConsent();});
@@ -166,7 +166,8 @@
     // Include new optional intake fields there for backward compatibility;
     // do not change the submitted format of the signed contract form.
     const clean=x=>String(x||'').replace(/[\[\]\r\n]/g,' ').trim();
-    const composite='[보호자:'+clean(guardian)+'][희망횟수:'+clean(weekly)+']'+(note?' '+note:'');
+    const discovery=clean(data.get('discovery')).slice(0,30);
+    const composite='[보호자:'+clean(guardian)+'][희망횟수:'+clean(weekly)+']'+(discovery?'[유입경로:'+discovery+']':'')+(note?' '+note:'');
     return {valid,guardian,weekly,childName,phone,months,topic,contactTime,
       note:composite,contactMethod,legalGuardian,marketing,website:String(data.get('website')||'')};
   }

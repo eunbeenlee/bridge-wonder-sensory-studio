@@ -1,0 +1,50 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {JSDOM}=require('jsdom');
+const source=fs.readFileSync(__dirname+'/../assets/js/staff-tracker-v63.js','utf8');
+const page=fs.readFileSync(__dirname+'/../staff/index.html','utf8');
+assert.match(page,/staff-tracker-v63\.js/);
+assert.match(page,/staff-tracker-v63\.css/);
+const tick=()=>new Promise(res=>setTimeout(res,5));
+async function run(){
+  const dom=new JSDOM('<main></main>',{runScripts:'outside-only',url:'https://fixture.example.test/staff/'});
+  const w=dom.window,d=w.document,$=q=>d.querySelector(q),main=$('main');
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false};
+  w.confirm=()=>true;
+  w.eval(source);
+  const sources=['당근','인스타그램',...Array.from({length:15},(_,i)=>'경로'+i)];
+  const v=['가상학생','2025-01-01','2026-12-10','당근','<svg onload=alert(1)>','01000000000','18개월','2027-01-16','토','10:00','신청','','','전화','',''];
+  const summary=[...sources,'경로 미입력 등','합계'].map((s,i)=>[s,Number(i===0||i===18),0,0,0]);
+  const records=[{row:6,v,rev:'a'}];
+  let saved,guard;
+  w.BW57Workspace={setGuard:f=>guard=f,clearGuard:()=>guard=null,confirmLeave:()=>true};
+  w.BW37Academic={renderStudents:async el=>{el.innerHTML='<div id="existing">기존 명단</div>'}};
+  const ctx={edit:true,inquiries:true,owner:true,token:'fixture',isCurrent:()=>true,toast:()=>{},call:async (m,t,p)=>{
+    assert.equal(t,'fixture');
+    if(m==='staff63StudentList')return {records,summary,sources,at:'2026-12-16'};
+    if(m==='staff63StudentSave'){saved=p;return {records:[p],summary,sources,at:'2026-12-16',savedRow:6}}
+    if(m==='staffListInquiries')return [{note:'[유입경로:당근]'}];
+    throw Error(m);
+  }};
+  await w.BW63Tracker.mount(main,ctx);
+  assert(!main.querySelector('svg'));assert.equal(d.querySelectorAll('[data-row]').length,1);
+  $('[data-view="1"]').click();assert(!$('.t63-warn'));
+  $('[data-channel="인스타그램"]').click();assert(!$('[data-row]'));
+  $('[data-clear]').click();$('[data-row]').click();
+  assert.equal($('[data-age]').textContent,'체험일 기준 24개월');
+  assert.equal($('[name=c8]').value,'토');
+  $('[name=c15]').value='확인';assert(guard());
+  $('dialog form').dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();
+  assert.equal(saved.v[15],'확인');assert.equal(saved.rev,'a');assert(!guard);
+  assert.equal(w.localStorage.length+w.sessionStorage.length,0);
+  await w.BW63Tracker.mount(main,{...ctx,edit:false});assert(!$('[data-new]'));
+  $('[data-row]').click();assert($('dialog fieldset').disabled);assert(!$('dialog button[type=submit]'));
+  await w.BW63Tracker.mount(main,{...ctx,call:async(m,...args)=>{if(m==='staff63StudentList')throw Error('학생 관리 시트 연결 설정이 필요합니다.');return ctx.call(m,...args)}});
+  assert($('#existing'));$('[data-view="1"]').click();await tick();
+  assert.match($('[data-incoming]').textContent,/당근/);
+  assert(!$('[data-new]'));
+  dom.window.close();
+  console.log('PASS student views, summary drill-down, date math, escaping, save guard, read-only role and disconnected workbook fallback');
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

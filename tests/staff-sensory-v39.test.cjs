@@ -42,7 +42,7 @@ test('staff UI uses everyday child, caregiver, class and sensory vocabulary',()=
   const labels=new Map(MENU.map(row=>[row[0],row[2]]));
   assert.equal(labels.get('home'),'스튜디오 홈');
   assert.equal(labels.get('inquiries'),'체험·클래스 상담');
-  assert.equal(labels.get('students'),'아이 기본정보');
+  assert.equal(labels.get('students'),'학생 관리·유입경로');
   assert.equal(labels.get('safety'),'재료·안전 점검');
   assert.equal(labels.get('themes'),'월간 오감놀이 계획');
   assert.equal(labels.get('courseSettings'),'스튜디오 운영정보');

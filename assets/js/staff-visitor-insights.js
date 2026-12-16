@@ -58,6 +58,18 @@
       $('traffic-read').disabled = $('traffic-days').disabled = false;
     }
   }
+  const workspace = $('bw55Workspace');
+  if (workspace && location.hash === '#traffic-days') {
+    const openReport = () => {
+      if (workspace.hidden) return;
+      watcher.disconnect();
+      $('visitor-insights')?.scrollIntoView({block:'start'});
+      read();
+    };
+    const watcher = new MutationObserver(openReport);
+    watcher.observe(workspace,{attributes:true,attributeFilter:['hidden']});
+    openReport();
+  }
   $('traffic-read').addEventListener('click',read);
   $('traffic-days').addEventListener('change',read);
 })();
