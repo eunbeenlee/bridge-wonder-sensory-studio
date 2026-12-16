@@ -66,6 +66,8 @@ const BW27_METHODS_ = Object.freeze({
   staff20SaveMakeup: staff20SaveMakeup,
   staff20Themes: staff20Themes,
   staff20SaveTheme: staff20SaveTheme,
+  staff63StudentList: staff63StudentList,
+  staff63StudentSave: staff63StudentSave,
   staff37ListStudents: staff37ListStudents,
   staff37SaveStudent: staff37SaveStudent,
   staff37ListExperiences: staff37ListExperiences,
@@ -174,4 +176,121 @@ function staffTrafficInsights(token,days) {
       BW_TRAFFIC_COLUMNS_.slice(1).forEach((key,i)=>{item[key]=Number(row[i+1])||0;});
       return item;
     })};
+}
+
+// Student inquiry tracker. Its ID is stored only in this script's private properties.
+// Column A and the entire summary sheet belong to the workbook.
+const BW63_FIELDS_ = ['학생 이름','생년월일','최초 문의일','유입경로','보호자 이름','전화번호','상담 시 나이','체험 날짜','체험 요일','체험 시간','체험 상태','정규 등록','다음 연락일','문의 수단','정규반','상담 메모'];
+const BW63_DATES_ = [1,2,7,12];
+function bw63Access_(token,mode) {
+  const u=bw24Authorized_(token,'students',mode,['owner','director']);
+  if (u.role!=='owner' && !u.canContact) throw Error('보호자 연락처 조회 권한이 필요합니다.');
+  return u;
+}
+function bw63Tracker_() {
+  const id=PropertiesService.getScriptProperties().getProperty('STUDENT_TRACKER_ID');
+  if(!id) throw Error('학생 관리 시트 연결 설정이 필요합니다.');
+  let book;
+  try {book=SpreadsheetApp.openById(id);}
+  catch(_){throw Error('학생 관리 시트에 접근하지 못했습니다. 운영 계정의 공유 권한을 확인하세요.');}
+  const sheet=book.getSheetByName('학생 관리'),summary=book.getSheetByName('유입 현황');
+  if(!sheet||!summary||sheet.getMaxRows()<305||book.getSpreadsheetTimeZone()!=='Asia/Seoul'||
+    sheet.getRange(5,2,1,16).getDisplayValues()[0].join('|')!==BW63_FIELDS_.join('|'))
+    throw Error('학생 관리 시트의 탭 이름, 제목 행 또는 시간대를 확인하세요.');
+  const sources=summary.getRange('B6:B22').getDisplayValues().map(r=>r[0].trim());
+  if(sources.some(s=>!s)||new Set(sources).size!==17)throw Error('유입 현황의 경로 목록을 확인하세요.');
+  if(sheet.getLastRow()>305&&sheet.getRange(306,2,sheet.getLastRow()-305,1).getDisplayValues().some(r=>r[0]))
+    throw Error('유입 현황의 집계 범위 밖에 학생이 있습니다. 집계 범위를 먼저 확장하세요.');
+  return {sheet,summary,sources};
+}
+function bw63Values_(row) {
+  return row.map((v,i)=>{
+    if(v instanceof Date)return Utilities.formatDate(v,'Asia/Seoul',i===9?'HH:mm':'yyyy-MM-dd');
+    if(i===9&&typeof v==='number'&&v>=0&&v<1){
+      const m=Math.round(v*1440);
+      return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    }
+    return String(v==null?'':v);
+  });
+}
+function bw63Version_(row,values) {return bw17Hash_(JSON.stringify([row,values]));}
+function bw63Snapshot_(ctx) {
+  const values=ctx.sheet.getRange(6,2,300,16).getValues(),records=[];
+  values.forEach((raw,index)=>{
+    if(!raw[0])return;
+    const row=index+6,v=bw63Values_(raw);
+    records.push({row,v,rev:bw63Version_(row,v)});
+  });
+  return {records,sources:ctx.sources,summary:ctx.summary.getRange('B6:F24').getValues(),at:bw17Now_()};
+}
+function staff63StudentList(token) {
+  const user=bw63Access_(token,'read');
+  const result=bw63Snapshot_(bw63Tracker_());
+  bw17Audit_(user,'학생 관리 조회','학생 관리','성공',result.records.length+'건');
+  return result;
+}
+function bw63Clean_(raw,old,sources) {
+  const lengths=[60,10,10,80,60,24,40,10,4,5,40,40,10,60,90,1000];
+  if(!Array.isArray(raw)||raw.length!==16)throw Error('입력 항목을 확인하세요.');
+  const v=raw.map((s,i)=>{
+    if(typeof s!=='string'||s.length>lengths[i]||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s))
+      throw Error(BW63_FIELDS_[i]+' 입력값을 확인하세요.');
+    return s.trim();
+  });
+  if(!v[0])throw Error('학생 이름이 필요합니다.');
+  if(v[3]&&v[3]!==old[3]&&!sources.includes(v[3]))throw Error('유입경로를 다시 선택하세요.');
+  if(v[5]&&v[5]!==old[5]&&(!/^[+0-9()\s-]+$/.test(v[5])||!/^\d{8,15}$/.test(v[5].replace(/\D/g,''))))throw Error('전화번호를 확인하세요.');
+  BW63_DATES_.forEach(i=>{
+    if(v[i]&&(!/^20\d\d-\d\d-\d\d$/.test(v[i])||bw58Day_(v[i])!==v[i]))throw Error(BW63_FIELDS_[i]+' 날짜를 확인하세요.');
+  });
+  if(v[1]&&v[7]&&v[1]>v[7])throw Error('체험 날짜가 생년월일보다 빠릅니다.');
+  if(v[9]&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(v[9]))throw Error('체험 시간을 확인하세요.');
+  v[8]=v[7]?'일월화수목금토'[new Date(v[7]+'T00:00:00Z').getUTCDay()]:'';
+  return v;
+}
+function bw63Write_(ctx,p) {
+  if(!p||!Number.isInteger(p.row)||(p.row!==0&&(p.row<6||p.row>305)))throw Error('학생 행을 확인하세요.');
+  const grid=ctx.sheet.getRange(6,2,300,16),values=grid.getValues(),formulas=grid.getFormulas();
+  const i=p.row?p.row-6:values.findIndex((r,k)=>r.every(x=>x==='')&&!formulas[k].some(Boolean));
+  if(i<0)throw Error('시트 300칸을 모두 사용했습니다. 집계 범위를 확장하세요.');
+  const row=i+6,old=bw63Values_(values[i]);
+  if(p.row&&(!old[0]||bw63Version_(row,old)!==p.rev))throw Error('시트가 변경되었습니다. 새로고침 후 다시 수정하세요.');
+  const v=bw63Clean_(p.v,old,ctx.sources);
+  const digits=x=>x.replace(/\D/g,'');
+  if(values.some((r,k)=>k!==i&&String(r[0]).trim()===v[0]&&
+    ((v[5]&&digits(String(r[5]))===digits(v[5]))||(v[1]&&bw63Values_(r)[1]===v[1])||
+    (!v[5]&&!v[1]&&v[2]===bw63Values_(r)[2]&&v[4]===String(r[4]))))&&
+    (!p.row||[0,1,2,4,5].some(n=>v[n]!==old[n])))throw Error('같은 학생의 기록이 있습니다. 기존 학생을 검색하세요.');
+  if(formulas[i].some(Boolean))throw Error('계산식이 있는 행은 보호됩니다. 시트에서 수식을 확인하세요.');
+  const range=ctx.sheet.getRange(row,2,1,16);
+  if(!range.canEdit())throw Error('학생 관리 시트의 편집 권한이 필요합니다.');
+  const out=v.map((s,n)=>{
+    if(s===old[n])return values[i][n];
+    if(!s)return '';
+    if(BW63_DATES_.includes(n))return Utilities.parseDate(s,'Asia/Seoul','yyyy-MM-dd');
+    if(n===9)return (Number(s.slice(0,2))*60+Number(s.slice(3)))/1440;
+    return s;
+  }).map(x=>typeof x==='string'&&/^[=+\-@']/.test(x)?"'"+x:x);
+  if(v[5]!==old[5])range.getCell(1,6).setNumberFormat('@');
+  if(v[9]!==old[9])range.getCell(1,10).setNumberFormat('hh:mm');
+  for(const n of BW63_DATES_)if(v[n]!==old[n])range.getCell(1,n+1).setNumberFormat('yyyy-mm-dd');
+  if(JSON.stringify(bw63Values_(range.getValues()[0]))!==JSON.stringify(old)||range.getFormulas()[0].some(Boolean))
+    throw Error('다른 곳에서 수정한 기록입니다. 새로고침 후 다시 확인하세요.');
+  range.setValues([out]);
+  SpreadsheetApp.flush();
+  const result=bw63Snapshot_(ctx),saved=result.records.find(x=>x.row===row);
+  if(!saved||saved.v.some((s,n)=>s!==v[n]))throw Error('시트 반영값이 다릅니다. 다시 저장하기 전에 새로고침해 주세요.');
+  return Object.assign(result,{savedRow:row});
+}
+function staff63StudentSave(token,p) {
+  const user=bw63Access_(token,'write');
+  bw24Require_(user,'students','read');
+  const lock=LockService.getScriptLock();
+  lock.waitLock(12000);
+  try {
+    const result=bw63Write_(bw63Tracker_(),p);
+    try {bw17Audit_(user,p.row?'학생 수정':'학생 추가','학생 관리 '+result.savedRow+'행','성공','');}
+    catch(_){result.auditWarning=true;}
+    return result;
+  } finally {lock.releaseLock();}
 }
