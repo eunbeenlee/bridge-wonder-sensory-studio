@@ -30,7 +30,7 @@ SCRIPT_SUFFIXES = {".js", ".cjs", ".mjs", ".gs"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico", ".avif"}
 # Pin the reviewed staff-only styles. Other additions still require explicit review.
 REVIEWED_STAFF_STYLES = {
-    "assets/css/staff-tracker-v63.css": "a8135f6cf0660c2c8b9f19bc63f7d99376f571e9",
+    "assets/css/staff-tracker-v63.css": "519b844db96843682d73801a91ee805282021716",
     "assets/css/staff-operations-v61.css": "c5a1c4236b80c9e7f330e0144818cad59d731037",
     "assets/css/staff-ui-v59.css": "fc2188d1d95740266a3bac9bde3375eea03f1992",
     "assets/css/staff-wonder-v60.css": "dfa1ba6be79c274ca241e094b3c094d63bbae290"

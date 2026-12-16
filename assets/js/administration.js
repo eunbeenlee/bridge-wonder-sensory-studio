@@ -189,7 +189,7 @@
     function table(columns,rows){if(!rows.length)return `<div class="empty">표시할 기록이 없습니다.</div>`;return `<div class="table-scroll"><table class="data-table"><thead><tr>${columns.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
     function tag(s){return `<span class="tag ${/실패|중지|결석/.test(s)?'off':/대기|신규|확인전/.test(s)?'waiting':''}">${h(s||'미확인')}</span>`;}
     function loading(){return `<div class="panel bw24-loading"><span class="bw24-pulse" aria-hidden="true"></span><p class="muted" role="status">자료를 불러오고 있습니다.</p></div>`;}
-    async function showPage(page,fromHistory=false){if(!state.user||!bw24Can(page))return;if(state.page==='payroll'&&window.BWPayroll?.beforeLeave()===false)return;if(window.BW57Workspace?.confirmLeave()===false){if(fromHistory)bw50SyncURL(state.page,true);return;}window.BW57Workspace?.clearGuard();window.BWPayroll?.dispose();state.page=page;bw50SyncURL(page,fromHistory);const seq=++state.navigationSeq;bw25Accel?.setNavigation(seq);renderNav();window.BW31UX?.decorateNav();window.BW33Enterprise?.sync();const m=MENU.find(x=>x[0]===page);$('topTitle').textContent=m[2];$('pageBody').innerHTML=loading();try{document.scrollingElement?.scrollTo({top:0,behavior:'auto'});if(page==='home')await renderHome();if(page==='inquiries')await renderInquiries();if(page==='registrations')await renderRegistrations();if(page==='classes')await renderClasses();if(page==='courseSettings')await renderCourseSettings();if(page==='roster')await renderRoster();if(page==='students')await renderStudents37();if(page==='experiences')await renderExperiences37();if(page==='attendance')await renderAttendance();if(page==='operations')await renderOperations();if(page==='compliance')await renderCompliance32();if(page==='tuition')await renderTuition();if(page==='safety')await renderSafety();if(page==='handoff')await renderHandoff();if(page==='staffCompliance')await renderStaffCompliance();if(page==='users')await renderUsers();if(page==='security')await renderSecurity();if(page==='documents')await renderDocuments();if(page==='capacity')await renderCapacity();if(page==='waitlist')await renderWaitlist();if(page==='makeups')await renderMakeups();if(page==='themes')await renderThemes();if(page==='payroll')await renderPayroll();if(page==='finance')await renderFinance49();if(seq===state.navigationSeq){bw24ApplyReadonly(page);window.BW31UX?.onPageRendered(page);window.BW33Enterprise?.pageReady(page);}}catch(e){if(seq!==state.navigationSeq||e.message==='BW24_STALE_VIEW')return;if(/로그인이 필요|접속 시간이 만료|사용 권한이 중지/.test(e.message)){await logout();toast('로그인 상태를 다시 확인해 주세요.',true);}else {
+    async function showPage(page,fromHistory=false,studentView={}){if(!state.user||!bw24Can(page))return;if(state.page==='payroll'&&window.BWPayroll?.beforeLeave()===false)return;if(window.BW57Workspace?.confirmLeave()===false){if(fromHistory)bw50SyncURL(state.page,true);return;}window.BW57Workspace?.clearGuard();window.BWPayroll?.dispose();state.page=page;bw50SyncURL(page,fromHistory);const seq=++state.navigationSeq;bw25Accel?.setNavigation(seq);renderNav();window.BW31UX?.decorateNav();window.BW33Enterprise?.sync();const m=MENU.find(x=>x[0]===page);$('topTitle').textContent=m[2];$('pageBody').innerHTML=loading();try{document.scrollingElement?.scrollTo({top:0,behavior:'auto'});if(page==='home')await renderHome();if(page==='inquiries')await renderInquiries();if(page==='registrations')await renderRegistrations();if(page==='classes')await renderClasses();if(page==='courseSettings')await renderCourseSettings();if(page==='roster')await renderRoster();if(page==='students')await renderStudents37(studentView);if(page==='experiences')await renderExperiences37();if(page==='attendance')await renderAttendance();if(page==='operations')await renderOperations();if(page==='compliance')await renderCompliance32();if(page==='tuition')await renderTuition();if(page==='safety')await renderSafety();if(page==='handoff')await renderHandoff();if(page==='staffCompliance')await renderStaffCompliance();if(page==='users')await renderUsers();if(page==='security')await renderSecurity();if(page==='documents')await renderDocuments();if(page==='capacity')await renderCapacity();if(page==='waitlist')await renderWaitlist();if(page==='makeups')await renderMakeups();if(page==='themes')await renderThemes();if(page==='payroll')await renderPayroll();if(page==='finance')await renderFinance49();if(seq===state.navigationSeq){bw24ApplyReadonly(page);window.BW31UX?.onPageRendered(page);window.BW33Enterprise?.pageReady(page);}}catch(e){if(seq!==state.navigationSeq||e.message==='BW24_STALE_VIEW')return;if(/로그인이 필요|접속 시간이 만료|사용 권한이 중지/.test(e.message)){await logout();toast('로그인 상태를 다시 확인해 주세요.',true);}else {
       const needsServer=['students','experiences','compliance'].includes(page) &&
         /허용되지 않은 업무 요청|지원하지 않는 업무 요청|함수를 찾을 수|Script function not found|is not a function|unknown method/i.test(String(e?.message||''));
       if(needsServer){
@@ -228,6 +228,8 @@
         `<div class="metric-grid">${metrics.map(([key,title])=>`<article class="metric"><div class="metric-name">${h(title)}</div><div class="metric-value" id="bw271Metric_${key}" aria-live="polite">—</div></article>`).join('')}</div>`+
         (bw24Can('students')?panel('학생 관리·유입경로','학생별 상담 일정과 체험 상태를 확인하고 수강생을 관리하세요.',
           '<div class="row"><button type="button" class="btn btn-primary" data-goto="students">학생 관리 열기</button>'+
+          (window.BW63Tracker&&(state.user.role==='owner'||state.user.canContact===true)?
+            '<button type="button" class="btn btn-outline" data-student-view="3">체험 일정</button><button type="button" class="btn btn-outline" data-student-view="1">유입 현황</button>':'')+
           (state.user.role==='owner'?'<a class="btn btn-outline" href="/staff/integration/#traffic-days">웹사이트 방문 통계</a>':'')+'</div>'):'')+
         panel('현재 수업 운영 기준','부모참여형 오감놀이 · 한 타임 기준',
           '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill">생후 7~48개월</span><span class="pill">아이 최대 4명</span><span class="pill">아이별 보호자 동반</span><span class="pill">50분</span><span class="pill">정규 10주 320,000원</span></div><p class="footnote">보호자는 수업 내내 아이와 함께 참여합니다. 아이만 맡기는 돌봄은 운영하지 않습니다. 다른 공간에서 동시에 활동하는 인원도 확인하세요.</p>'+
@@ -242,6 +244,7 @@
         panel('최신 현황','상담과 수업 기록을 기준으로 보여드립니다.',
           `<div class="row" style="align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="inline-status" id="bw271HomeStatus" role="status" aria-live="polite">오늘의 운영 현황을 불러오고 있습니다…</span><button type="button" id="bw271RefreshHome" class="btn btn-outline btn-small">현황 새로고침</button></div>`);
       $('pageBody').querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>showPage(b.dataset.goto));
+      $('pageBody').querySelectorAll('[data-student-view]').forEach(b=>b.onclick=()=>showPage('students',false,{view:Number(b.dataset.studentView)}));
       $('bw271RefreshHome').onclick=()=>{bw24ClearCache();renderHome();};
       window.BW61Operations?.mountRoutine($('pageBody'),window.BW57Workspace?.links?.()||[],showPage);
       // Private details stay on Google. Missing metrics remain unknown (—), never an invented zero.
@@ -259,14 +262,28 @@
       const guardian=/\[보호자:([^\]]{1,45})\]/.exec(value);
       const weekly=/\[희망횟수:(미정|주 1회|주 2회)\]/.exec(value);
       if(!guardian||!weekly)return value;
-      const remaining=value.replace(/\[보호자:[^\]]+\]\[희망횟수:[^\]]+\]/,'').trim();
+      const remaining=value.replace(/\[보호자:[^\]]+\]\[희망횟수:[^\]]+\]/,'').trim()
+        .replace(/^\[유입경로:([^\]]+)\]\s*/,(_,name)=>'유입경로 '+name+' · ').replace(/ · $/,'');
       return ['보호자 '+guardian[1],weekly[1]==='미정'?'수업 횟수 상담 예정':weekly[1]+' 희망',remaining].filter(Boolean).join(' · ');
     }
     async function renderInquiries(){state.inquiries=await call('staffListInquiries',state.token);if(state.page!=='inquiries')return;
-      const canCreateStudent=bw24Can('students','write');
+      const canCreateStudent=bw24Can('students')&&bw24Can('students','write');
+      const canTrack=canCreateStudent&&window.BW63Tracker&&(state.user.role==='owner'||state.user.canContact===true);
+      const updateStatus=bw24Can('inquiries','write');
       $('pageBody').innerHTML=head('체험·클래스 상담','상담 신청을 확인하고 연락한 내용과 다음 일정을 기록해 주세요.')+
-      panel('상담 접수 내역','상담 진행 상황을 확인하고 필요할 때 상태를 바꿔 주세요.',`<div class="toolbar"><input id="inqSearch" type="search" placeholder="이름·연락처·접수번호 검색" aria-label="상담 내역 검색"><span class="pill">최근 ${state.inquiries.length}건</span></div><div id="inquiryRows"></div>`);
-      const draw=()=>{const q=$('inqSearch').value.trim().toLowerCase(),items=state.inquiries.filter(x=>[x.child,x.guardian,x.phone,x.receipt,x.type,x.note].join(' ').toLowerCase().includes(q));$('inquiryRows').innerHTML=table(['접수','아이 이름 / 보호자 연락처','문의','연락 방식','진행 상태',...(canCreateStudent?['학생 등록']:[])],items.map(x=>`<tr><td><div>${h(x.at)}</div><small>${h(x.receipt)}</small></td><td><strong>${h(x.displayName)}</strong>${x.legacyName?'<br><small>과거 접수: 보호자 성함</small>':''}<br>${x.phoneValid?`<a href="tel:${h(x.phone.replace(/[^0-9]/g,''))}">${h(x.phone)}</a>`:`<span class="danger">${h(x.phone||'번호 미기재')} · 번호 확인 필요</span>`}<br><small>아이 ${h(x.months)}개월</small></td><td>${h(x.type)}<div class="note-cell muted">${h(bw37InquiryNote(x.note))}</div></td><td>${h(x.contactMethod)}<br><small>${h(x.preferredTime)}</small></td><td><select class="inline-select" data-inq="${h(x.receipt)}" aria-label="${h(x.displayName)} 상담 상태">${['신규','연락중','방문예약','상담완료','종결'].map(s=>`<option value="${s}" ${x.status===s?'selected':''}>${s}</option>`).join('')}</select></td>${canCreateStudent?`<td><button type="button" class="btn btn-outline btn-small" data-bw37inquiry="${h(x.receipt)}">아이 정보 등록</button></td>`:''}</tr>`));$('inquiryRows').querySelectorAll('select[data-inq]').forEach(el=>el.onchange=async()=>{const receipt=el.dataset.inq,old=state.inquiries.find(x=>x.receipt===receipt);el.disabled=true;try{await call('staffUpdateInquiry',state.token,{receipt,status:el.value});old.status=el.value;toast('상담 상태를 저장했습니다.');}catch(e){toast(e.message,true);el.value=old.status;}finally{el.disabled=false;}});
+      panel('상담 접수 내역','상담 진행 상황을 확인하고 필요할 때 상태를 바꿔 주세요.',`<div class="toolbar"><input id="inqSearch" type="search" placeholder="이름·연락처·접수번호 검색" aria-label="상담 내역 검색"><span class="pill" role="status" id="inqCount">최근 ${state.inquiries.length}건</span></div><div id="inquiryRows"></div>`);
+      const compactPhone=s=>String(s||'').replace(/[()\s-]/g,'');
+      const draw=()=>{const q=$('inqSearch').value.trim().toLowerCase(),digits=compactPhone(q);
+        const items=state.inquiries.filter(x=>[x.child,x.guardian,x.phone,x.receipt,x.type,x.note].join(' ').toLowerCase().includes(q)||
+          (/^\+?\d+$/.test(digits)&&compactPhone(x.phone).includes(digits)));
+        $('inqCount').textContent=items.length+'건 / 최근 '+state.inquiries.length+'건';
+        $('inquiryRows').innerHTML=table(['접수','아이 이름 / 보호자 연락처','문의','연락 방식','진행 상태',...(canCreateStudent?['학생 등록']:[])],items.map(x=>`<tr><td><div>${h(x.at)}</div><small>${h(x.receipt)}</small></td><td><strong>${h(x.displayName)}</strong>${x.legacyName?'<br><small>과거 접수: 보호자 성함</small>':''}<br>${x.phoneValid?`<a href="tel:${h(x.phone.replace(/[^0-9]/g,''))}">${h(x.phone)}</a>`:`<span class="danger">${h(x.phone||'번호 미기재')} · 번호 확인 필요</span>`}<br><small>아이 ${h(x.months)}개월</small></td><td>${h(x.type)}<div class="note-cell muted">${h(bw37InquiryNote(x.note))}</div></td><td>${h(x.contactMethod)}<br><small>${h(x.preferredTime)}</small></td><td><select class="inline-select" ${updateStatus?'':'disabled'} data-inq="${h(x.receipt)}" aria-label="${h(x.displayName)} 상담 상태">${['신규','연락중','방문예약','상담완료','종결'].map(s=>`<option value="${s}" ${x.status===s?'selected':''}>${s}</option>`).join('')}</select></td>${canCreateStudent?`<td><div class="stack">${canTrack?`<button type="button" class="btn btn-primary btn-small" data-track-inquiry="${h(x.receipt)}">학생 관리로</button>`:''}<button type="button" class="btn btn-outline btn-small" data-bw37inquiry="${h(x.receipt)}">수강생·반 배정</button></div></td>`:''}</tr>`));$('inquiryRows').querySelectorAll('select[data-inq]').forEach(el=>el.onchange=async()=>{const receipt=el.dataset.inq,old=state.inquiries.find(x=>x.receipt===receipt);el.disabled=true;try{await call('staffUpdateInquiry',state.token,{receipt,status:el.value});old.status=el.value;toast('상담 상태를 저장했습니다.');}catch(e){toast(e.message,true);el.value=old.status;}finally{el.disabled=false;}});
+        $('inquiryRows').querySelectorAll('[data-track-inquiry]').forEach(button=>{
+          button.onclick=()=>{
+            const lead=state.inquiries.find(r=>r.receipt===button.dataset.trackInquiry);
+            if(lead)showPage('students',false,{lead});
+          };
+        });
         $('inquiryRows').querySelectorAll('[data-bw37inquiry]').forEach(button=>{
           button.onclick=()=>{bw37QueuedInquiry=button.dataset.bw37inquiry;showPage('students');};
         });
@@ -861,23 +878,26 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
    });
    bw37AssetsPromise=Promise.all([
      include('link',base+'css/staff-academic-v37.css?v=39.0.0','bw37AcademicStyle'),
-     include('script',base+'js/staff-academic-v37.js?v=41.0.0','bw37AcademicScript')
+     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64','bw37AcademicScript')
    ]).then(()=>{
      if(!window.BW37Academic)throw Error('학생·테마 관리 화면을 초기화할 수 없습니다.');
      return window.BW37Academic;
    }).catch(err=>{bw37AssetsPromise=null;throw err;});
    return bw37AssetsPromise;
  }
- async function renderStudents37(){
+ async function renderStudents37(studentView={}){
    const nav=state.navigationSeq,token=state.token;
    await bw37LoadAssets();
    if(nav!==state.navigationSeq||token!==state.token||state.page!=='students')return;
    const prefillReceipt=bw37QueuedInquiry;
-   const render=window.BW63Tracker?.mount||window.BW37Academic.renderStudents;
+   const canTrack=state.user.role==='owner'||state.user.canContact===true;
+   const render=(canTrack&&window.BW63Tracker?.mount)||window.BW37Academic.renderStudents;
    await render($('pageBody'),{
      edit:bw24Can('students','write'),inquiries:bw24Can('inquiries'),owner:state.user.role==='owner',
      expired:async()=>{await logout();toast('다시 로그인해 주세요.',true)},
      token,call,toast,prefillReceipt,
+     lead:bw24Can('inquiries')&&bw24Can('students','write')?studentView.lead:null,
+     view:studentView.view,
      isCurrent:()=>nav===state.navigationSeq&&token===state.token&&state.page==='students'
    });
    if(prefillReceipt===bw37QueuedInquiry)bw37QueuedInquiry='';

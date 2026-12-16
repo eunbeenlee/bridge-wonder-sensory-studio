@@ -1,0 +1,163 @@
+'use strict';
+// Exercise the actual Staff HTML with the repository's assets and synthetic Google responses.
+// No credentials, private spreadsheet or network are needed.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {JSDOM, VirtualConsole}=require('jsdom');
+const {createHarness, initialize}=require('./fixtures/payroll-gas-mock.cjs');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const caps=JSON.parse(read('assets/js/administration.js').match(/const BW24_CAPS=(\{[^\n]+\});/)[1]);
+const sources=['당근','공식 홈페이지','네이버 검색','미확인',...Array.from({length:13},(_,i)=>'경로'+i)];
+const child=['예시학생','2024-04-01','2026-12-14','당근','예시보호자','010-0000-0000','32','2027-01-12','화','11:30','신청','','','당근 채팅','',''];
+const lead={at:'2026. 12. 11',receipt:'SAMPLE01',displayName:'새학생',child:'새학생',guardian:'보호자',phone:'01011110000',phoneValid:true,months:12,type:'체험수업 상담',preferredTime:'상관없음',note:'[보호자:보호자][희망횟수:미정][유입경로:네이버 검색] 체험 문의',status:'신규',contactMethod:'문자'};
+const tick=async()=>{for(let i=0;i<3;i++)await new Promise(resolve=>setImmediate(resolve))};
+const pay=createHarness();initialize(pay);
+async function openPage(url,role='owner',access={}) {
+ const vc=new VirtualConsole(),errors=[],requests=[];
+ vc.on('jsdomError',e=>errors.push(e.message));
+ const dom=new JSDOM(read('staff/'+url+'index.html'),{url:'https://example.test/staff/'+url,virtualConsole:vc,runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window,d=w.document,$=s=>d.querySelector(s);
+ const user={role,name:'테스트',email:'fixture@example.test',canContact:true,permissions:{},...access};
+ for(const k of ['read','write'])user.permissions[k]=Object.fromEntries(Object.entries(caps).map(([p,v])=>[p,v[k].includes(role)]));
+ if(access.viewOnly)user.permissions.write.students=false;
+ const noRows=['staff20Waitlist','staffListRoster','staffDocSources','staffDocHistory','staff20Themes','staffListRegistrations','staff20Makeups','staffListDailyChecks','staffListOperations','staff32ListCompliance','staffListStaffCompliance','staffListUsers','staffListAudit','staffListHandoffs','staffListAttendance'];
+ const answer=(name,args)=>{
+   requests.push(name);
+   switch(name){
+    case 'bridgeHealth':return {version:'27.0.0',transport:'google-apps-script'};
+    case 'staffCurrentUser':return user;
+    case 'staffDashboard':return {role,classCount:0,newInquiries:1,pendingEnrollments:0};
+    case 'staff20ActionCenter':return {items:[]};
+    case 'staffListInquiries':return [lead,{...lead,receipt:'SAMPLE02',child:child[0],displayName:child[0],phone:'01000000000'}];
+    case 'staff63StudentList':return {records:access.records||[{row:6,v:child,rev:'version'}],at:'2026-12-16',sources,summary:[...sources,'경로 미입력 등','합계'].map((s,i)=>[s,Number(i===0||i===18),0,0,0])};
+    case 'staff37ListStudents':return {manual:[],online:[],classes:[],inquiries:[lead]};
+    case 'staffDocTypes':return [{id:'notice',label:'안내문'}];
+    case 'staffListClasses':return {rows:[],templates:[]};
+    case 'staff20Capacity':case 'staff37ListExperiences':case 'staff22GetCourseSettings':return {rows:[]};
+    case 'staffListTuition':return {students:[],records:[]};
+    case 'staff45ListLessonPlans':return {items:[],versions:[]};
+    case 'staff49FinanceRead':return {entries:[],settings:{revision:0,values:null}};
+    case 'payrollCommand':return pay.call(args[1],args[2]);
+    case 'staff58WorkspaceSnapshot':return {version:'58.0.0',blocks:[{key:'inquiries',state:'ready',metrics:{total:1,pending:1,unknown:0}}],date:'2026-12-16'};
+    case 'staff56PlanningRead':return {version:'56.0.0',plan:{revision:0},sources:{}};
+    case 'staff55ReadPricing':return {version:'55.0.0',draft:{values:{weeks:10,total:320000}}};
+    case 'staff55SystemStatus':return {version:'55.0.0',ready:true,tabs:[{name:'예시',group:'core',state:'ready'}]};
+    case 'staff51ListContent':return {section:args[1],items:[],canWrite:true};
+    case 'staffLogout':return {ok:true};
+    default:if(noRows.includes(name))return [];
+      errors.push('unexpected request '+name);throw Error(name);
+   }
+ };
+ w.sessionStorage.setItem('bw17_staff_session','owner-token');
+ w.HTMLElement.prototype.scrollIntoView=w.HTMLElement.prototype.scrollTo=w.scrollTo=()=>{};
+ w.matchMedia=()=>({matches:false,addEventListener(){}});
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
+ w.confirm=()=>true;
+ w.fetch=async(_,o)=>{const {method,args}=JSON.parse(o.body);return {ok:true,text:async()=>JSON.stringify({ok:true,value:answer(method,args)})}};
+ const run=src=>{const file=new URL(src).pathname;assert.match(file,/^\/assets\/js\//);w.eval(read(file)+'\n//# sourceURL='+file)};
+ const watcher=new w.MutationObserver(events=>{
+   for(const e of events)for(const n of e.addedNodes)if(['SCRIPT','LINK'].includes(n.tagName)){
+     if(n.src)run(n.src);
+     n.dispatchEvent(new w.Event('load'));
+   }
+ });
+ watcher.observe(d.documentElement,{childList:true,subtree:true});
+ for(const s of d.querySelectorAll('script[src]'))run(s.src);
+ await tick();
+ const click=async selector=>{const el=$(selector);assert(el,selector);assert(!el.disabled,selector);el.click();await tick()};
+ function verify(label){
+   const failure=$('#retryPage, [data-error="1"]:not([hidden]), .t63-body [role=alert], .bw24-loading');
+   assert(!failure,label+' '+failure?.parentElement?.textContent.trim().slice(0,235));
+   assert.deepEqual(errors,[],label+' '+errors.join(', '));
+ }
+ const close=()=>{watcher.disconnect();dom.window.close()};
+ return {w,d,$,verify,requests,click,close};
+}
+(async()=>{
+ const app=await openPage(''),{w,d,$,verify,requests,click}=app;
+ try{
+   verify('home');assert(!$('#workspace').hidden);assert($('.bw52-home-hero'));
+   const routes=[...d.querySelectorAll('#bw33MenuPanels [data-bw33go]')].map(b=>[b.closest('section').id.slice('bw33Panel-'.length),b.dataset.bw33go]);
+   assert.deepEqual(routes.map(r=>r[1]).sort(),Object.keys(caps).filter(k=>k!=='home').sort());
+   for(const [group,key] of routes){
+     await click('[data-bw33group-trigger="'+group+'"]');
+     assert(!$('#bw33Panel-'+group).hidden,group);
+     await click('#bw33Panel-'+group+' [data-bw33go="'+key+'"]');
+     assert.equal(new URL(w.location.href).searchParams.get('page'),key);
+     verify(key);assert($('#pageBody').textContent.trim(),key);
+     if(key==='students'){
+       assert($('[data-row]'));await click('[data-view="1"]');assert.equal($('tfoot th').textContent,'합계');
+       await click('[data-channel="당근"]');assert.equal($('[data-result]').textContent,'1명 표시 · 전체 1명');
+       await click('[data-view="2"]');assert($('#bw37StudentForm'));
+     }
+   }
+   console.log('PASS home and '+routes.length+' Staff screens via all five navigation groups');
+   async function go(group,key){
+     await click('[data-bw33group-trigger="'+group+'"]');
+     await click('#bw33Panel-'+group+' [data-bw33go="'+key+'"]');verify(key);
+   }
+   await go('consult','inquiries');
+   $('#inqSearch').value='010-1111';$('#inqSearch').dispatchEvent(new w.Event('input'));
+   assert.equal(d.querySelectorAll('[data-track-inquiry]').length,1);
+   await click('[data-track-inquiry="SAMPLE01"]');
+   assert.equal($('[name=c0]').value,'새학생');assert.equal($('[name=c2]').value,'2026-12-11');
+   assert.equal($('[name=c3]').value,'네이버 검색');assert.equal($('[name=c13]').value,'홈페이지 상담');
+   assert.equal($('[name=c6]').value,'12개월');
+   assert(w.BW57Workspace.confirmLeave());w.confirm=()=>false;
+   await click('[data-close]');assert($('dialog.t63-editor').open);
+   w.confirm=()=>true;await click('[data-close]');
+   await go('consult','inquiries');await click('[data-track-inquiry="SAMPLE02"]');
+   assert.equal($('[name=c3]').value,'당근');assert.equal($('[name=c5]').value,child[5]);
+   assert.match($('[data-note]').textContent,/기존 기록/);
+   await click('[data-transfer]');
+   assert.equal($('#bw37Child').value,child[0]);
+   assert.equal($('#bw37Joined').value,child[2]);
+   assert(!requests.some(m=>/Save/.test(m)));
+   assert(!w.location.href.includes('SAMPLE'));
+   console.log('PASS inquiry handoff, original source preservation, unsaved edits, transfer without auto-enrollment');
+   await click('#logoutBtn');assert($('#workspace').hidden);assert.equal($('#pageBody').textContent,'');
+ }finally{app.close()}
+ const pages={workbench:'staff58WorkspaceSnapshot',integration:'staff55SystemStatus',planning:'staff56PlanningRead',...Object.fromEntries(['content','curriculum','costs','materials','templates','settings'].map(x=>[x,'staff51ListContent']))};
+ for(const [p,method] of Object.entries(pages)){
+  const a=await openPage(p+'/');
+  try{a.verify(p);assert(a.requests.includes(method),p+' '+a.requests.join(' '));assert(!a.$('#bw57WorkspaceNav').hidden)}
+  finally{a.close()}
+ }
+ console.log('PASS all '+Object.keys(pages).length+' dedicated Staff workspaces');
+ const records=Array.from({length:5},(_,i)=>{
+   const v=[...child];v[0]='예시'+i;v[10]=i===4?'대기':'예약 확정';
+   if(i===4){v[2]='2026-11-30';v[7]=v[8]=v[9]=''}
+   return {v,row:6+i,rev:'version'+i};
+ });
+ const sample=await openPage('','owner',{records});
+ try{
+   const {$,w,click,requests}=sample;
+   await click('[data-student-view="3"]');
+   assert.match($('[data-slot="2027-01-12 11:30"]').textContent,/4\/4.*마감/);
+   await click('[data-slot="일정 미정"]');assert.match($('[data-result]').textContent,/1명 표시/);
+   await click('[data-row="10"]');
+   for(const [k,value] of [[7,'2027-01-12'],[9,'11:30'],[10,'예약 확정']])$('[name=c'+k+']').value=value;
+   $('dialog.t63-editor form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+   assert.match($('[data-note]').textContent,/4명/);assert(!requests.includes('staff63StudentSave'));
+   await click('[data-close]');await click('[data-back]');await click('[data-view="1"]');
+   assert.match($('.t63-warn').textContent,/다시 계산/);
+   $('[data-month]').value='2026-11';$('[data-month]').dispatchEvent(new w.Event('change'));
+   assert.equal($('tfoot [data-group="0"]').textContent,'1');
+   await click('[data-channel="당근"]');assert.equal($('[data-row]').dataset.row,'10');
+   await click('[data-clear]');assert.match($('[data-result]').textContent,/5명 표시/);
+   console.log('PASS schedule, full classes, monthly source details and sheet summary mismatch');
+ }finally{sample.close()}
+ for(const r of ['teacher','frontdesk','director']){
+   const a=await openPage('',r,{viewOnly:true});
+   try{
+     if(r==='director'){
+       await a.click('[data-goto="students"]');assert(!a.$('[data-new]'));
+       await a.click('[data-view="2"]');assert(!a.$('#bw37StudentForm'));assert(a.$('#bw37StudentSearch'));
+     }else{
+       assert(!a.$('[data-bw33go="students"]'));assert(!a.$('[data-student-view]'));
+       assert(!a.requests.includes('staff63StudentList'));
+     }
+   }finally{a.close()}
+ }
+ console.log('PASS read-only and restricted staff navigation');
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -39,11 +39,30 @@
   }
   const phoneInput=form.querySelector('[name="phone"]');
   if(phoneInput){
+    phoneInput.addEventListener('input',()=>phoneInput.setCustomValidity(''));
     phoneInput.addEventListener('blur',()=>{
       const digits=normalizeMobile(phoneInput.value);
       if(digits)phoneInput.value=displayMobile(digits);
     });
   }
+  const noteField=form.querySelector('[name=note]');
+  const noteHint=form.querySelector('#bw-note-length');
+  const clean=x=>String(x||'').replace(/[\[\]\r\n]/g,' ').trim();
+  const prefix=(guardian,weekly,discovery)=>'[보호자:'+clean(guardian)+'][희망횟수:'+clean(weekly)+']'+
+    (discovery?'[유입경로:'+clean(discovery).slice(0,30)+']':'');
+  function updateNoteLimit(){
+    if(!noteField||!noteHint)return;
+    const value=k=>form.elements.namedItem(k)?.value;
+    // Staff reads the first 300 characters, including structured intake fields.
+    const limit=Math.min(280,299-prefix(value('guardian'),value('weeklyPreference')||'미정',value('discovery')).length);
+    const size=noteField.value.trim().length;
+    noteHint.textContent=size>limit?'입력 가능한 글자 수를 '+(size-limit)+'자 초과했습니다.':size+' / '+limit+'자';
+    noteField.setCustomValidity(size>limit?noteHint.textContent:'');
+  }
+  form.addEventListener('input',updateNoteLimit);
+  form.addEventListener('change',updateNoteLimit);
+  form.addEventListener('reset',()=>setTimeout(updateNoteLimit,0));
+  updateNoteLimit();
   const config=window.BRIDGE_WONDER_CONTACT_CONFIG || {};
   const api=String(config.webAppUrl||'').trim();
   const validEndpoint=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(api);
@@ -165,9 +184,8 @@
     // The existing consultation server already stores the note field.
     // Include new optional intake fields there for backward compatibility;
     // do not change the submitted format of the signed contract form.
-    const clean=x=>String(x||'').replace(/[\[\]\r\n]/g,' ').trim();
     const discovery=clean(data.get('discovery')).slice(0,30);
-    const composite='[보호자:'+clean(guardian)+'][희망횟수:'+clean(weekly)+']'+(discovery?'[유입경로:'+discovery+']':'')+(note?' '+note:'');
+    const composite=prefix(guardian,weekly,discovery)+(note?' '+note:'');
     return {valid,guardian,weekly,childName,phone,months,topic,contactTime,
       note:composite,contactMethod,legalGuardian,marketing,website:String(data.get('website')||'')};
   }
@@ -176,6 +194,8 @@
     if(inFlight)return;
     if(updateEarly() && earlyPanel){earlyPanel.querySelector('a').focus();return;}
     if(!validEndpoint){render('error','온라인 상담 접수를 준비 중입니다.','전화 0507-1336-2471 또는 Instagram DM으로 문의해 주세요.');return;}
+    updateNoteLimit();
+    if(phoneInput?.setCustomValidity)phoneInput.setCustomValidity(phoneInput.value&&!normalizeMobile(phoneInput.value)?'휴대전화 번호를 확인해 주세요. 예) 010-1234-5678':'');
     if(!form.reportValidity())return;
     const input=payloadFromForm();
     if(!input.valid){render('error','입력 내용을 다시 확인해 주세요.','보호자 성함과 휴대전화, 아이 이름·월령(7~48개월), 필수 동의를 확인해 주세요.');return;}
