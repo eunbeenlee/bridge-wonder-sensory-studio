@@ -5,19 +5,30 @@
  'use strict';
  const base='/staff/';
  const roles=['owner','director','teacher','frontdesk'];
- const pageGroups=[
-  {label:'상담·등록',items:[['상담 접수','?area=consult&page=inquiries','inquiries'],['대기 상담','?area=consult&page=waitlist','waitlist'],['등록 확인','?area=consult&page=registrations','registrations'],['학생 관리·유입경로','?area=consult&page=students','students']]},
-  {label:'클래스',items:[['시간표','?area=class&page=classes','classes'],['반별 정원','?area=class&page=capacity','capacity'],['아이 명단','?area=class&page=roster','roster'],['출결','?area=class&page=attendance','attendance'],['결석·보강','?area=class&page=makeups','makeups'],['보호자 동반·인계','?area=class&page=handoff','handoff']]},
-  {label:'오감놀이·운영 자료',items:[['월간 체험 테마','?area=sensory&page=experiences','experiences'],['월간 수업 주제·수업안 파일','?area=sensory&page=themes','themes'],['재료·안전 점검','?area=sensory&page=safety','safety'],['회차별 수업안','curriculum/','themes',['owner','director','teacher']],['재료 목록','materials/','themes',['owner','director','teacher']],['운영 설정','settings/','courseSettings',['owner','director']],['안내 문구','content/','courseSettings',['owner','director']],['서식 문구','templates/','documents',['owner','director']]]},
-  {label:'수납·문서',items:[['수납·환불','?area=service&page=tuition','tuition'],['보호자 문서','?area=service&page=documents','documents']]},
-  {label:'스튜디오 관리',items:[['시설·운영 점검','?area=admin&page=operations','operations'],['이용 조건','?area=admin&page=courseSettings','courseSettings'],['법정·행정 관리','?area=admin&page=compliance','compliance'],['직원 준수 사항','?area=admin&page=staffCompliance','staffCompliance',['owner']],['직원 계정·권한','?area=admin&page=users','users',['owner']],['급여','?area=admin&page=payroll','payroll',['owner']],['운영 손익','?area=admin&page=finance','finance',['owner']],['손익 계획','planning/','finance',['owner']],['비용','costs/','finance',['owner']],['연동·요금','integration/','courseSettings',['owner']],['접속기록·백업','?area=admin&page=security','security']]}
+ // Main navigation, the task finder and the nine standalone pages use one catalogue.
+ const catalog=[
+  ['consult','상담·등록',[['inquiries','상담 접수'],['students','학생 관리'],['waitlist','대기 상담'],['registrations','등록 서류']]],
+  ['class','수업·출결',[['weekly','주간 시간표','students',['owner','director']],['classes','수업반 편성'],['capacity','반별 정원'],['roster','수강생 명단'],['attendance','출결 체크'],['makeups','결석·보강'],['handoff','보호자 인계']]],
+  ['sensory','수업 준비',[['experiences','월간 체험 테마'],['themes','월간 수업안'],['curriculum','회차별 수업안','themes',['owner','director','teacher']],['materials','준비물·재료','themes',['owner','director','teacher']],['safety','재료·안전 점검']]],
+  ['service','수납·문서',[['tuition','수납·환불'],['documents','보호자 문서·PDF'],['templates','서식 문구','documents',['owner','director']],['content','안내 문구','courseSettings',['owner','director']]]],
+  ['admin','운영 관리',[['operations','시설·운영 점검'],['courseSettings','수강 조건'],['settings','운영 설정','courseSettings',['owner','director']],['compliance','법정·행정 관리'],['staffCompliance','직원 필수 확인'],['users','직원 계정·권한'],['payroll','직원 급여'],['finance','운영 손익'],['planning','손익 계획','finance',['owner']],['costs','비용 항목','finance',['owner']],['integration','연동·요금','courseSettings',['owner']],['security','접속 기록·백업']]]
  ];
+ const labels={home:'업무 홈'},titles={};
+ const pageGroups=catalog.map(([id,label,entries])=>{
+   titles[id]=label;
+   const items=entries.map(([key,title,permission,roles])=>{
+     labels[key]=title;
+     const path=key==='weekly'?'?area=consult&page=students&view=week':permission?key+'/':'?area='+id+'&page='+key;
+     return [title,path,permission||key,roles,key];
+   });
+   return {id,label,items};
+ });
  let guard=null,user=null,allowUnloadUntil=0;
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
- const can=(item)=>Boolean(user&&(!item[3]||item[3].includes(user.role))&&user.permissions?.read?.[item[2]]===true);
+ const can=(item)=>Boolean(user&&(item[4]!=='weekly'||user.role==='owner'||user.canContact===true)&&(!item[3]||item[3].includes(user.role))&&user.permissions?.read?.[item[2]]===true);
  function links(){
    if(!user)return [];
-   return pageGroups.flatMap(group=>group.items.filter(can).map(item=>({label:item[0],href:base+item[1],group:group.label,keywords:item[2]})));
+   return pageGroups.flatMap(group=>group.items.filter(can).map(item=>({label:item[0],href:base+item[1],group:group.label,area:group.id,route:item[4],keywords:item[4]==='weekly'?'주간 시간표 엑셀 체험 예약 명단 일정':item[2]})));
  }
  function isCurrent(href){
    const target=new URL(href,location.origin),here=new URL(location.href);
@@ -77,5 +88,5 @@
  // Restore from back/forward cache only with a fresh authorization check.
  // Reload rather than displaying a retained private workspace after a logout.
  window.addEventListener('pageshow',event=>{if(event.persisted&&user)location.reload();});
- window.BW57Workspace=Object.freeze({setUser,clearUser,setGuard,clearGuard,confirmLeave,render,links});
+ window.BW57Workspace=Object.freeze({labels:Object.freeze(labels),titles:Object.freeze(titles),setUser,clearUser,setGuard,clearGuard,confirmLeave,render,links});
 })();

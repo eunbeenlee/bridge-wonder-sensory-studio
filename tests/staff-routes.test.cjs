@@ -129,6 +129,32 @@ async function openPage(url,role='owner',access={}) {
    if(i===4){v[2]='2026-11-30';v[7]=v[8]=v[9]=''}
    return {v,row:6+i,rev:'version'+i};
  });
+ const desk=await openPage('','owner',{records});
+ try{
+   const {d,w,$,click,verify,requests}=desk;
+   const titles=q=>[...d.querySelectorAll(q)].map(x=>x.textContent);
+   assert.deepEqual(titles('#bw33NavGroups button'),titles('.bw39-stream-head h4'));
+   assert.equal(new Set(w.BW57Workspace.links().map(x=>x.group)).size,5);
+   assert($('[data-week-link]'));await click('[data-student-view="4"]');verify('weekly');
+   assert.equal(new URL(w.location.href).searchParams.get('view'),'week');
+   const date=$('.w65-toolbar input[type=date]');date.value='2027-01-12';date.dispatchEvent(new w.Event('change'));
+   assert.equal(d.querySelectorAll('.w65-slot').length,20);
+   assert.equal(d.querySelectorAll('.w65-grid [data-person]').length,4);
+   assert.equal($('[data-add="0,1"]'),null);
+   assert.match($('.w65-grid').textContent,/교실 전체 소독/);
+   assert.match($('.w65-grid').textContent,/12:00–12:50/);
+   assert.match($('.w65').textContent,/12:00~12:20/);
+   for(const k of [1,2,0])await click('[data-week="'+k+'"]');
+   for(let k=0;k<5;k++)await click('[data-daypick="'+k+'"]');
+   assert.equal(requests.filter(x=>x==='staff63StudentList').length,1);
+   await click('[data-add="4,3"]');assert.equal($('[name=c7]').value,'2027-01-16');
+   assert.equal($('[name=c9]').value,'14:30');await click('[data-close]');
+   await click('[data-notes]');assert($('dialog.w65-editor').open);await click('[data-cancel]');
+   await click('[data-all]');await click('[data-view="4"]');verify('weekly tabs');
+   assert(!requests.some(x=>x.includes('Save')));
+   await click('#logoutBtn');assert.equal($('#pageBody').textContent,'');
+   console.log('PASS weekly dates, slots, capacity, modal, no duplicate read, role-safe navigation and logout');
+ }finally{desk.close()}
  const sample=await openPage('','owner',{records});
  try{
    const {$,w,click,requests}=sample;
@@ -152,9 +178,10 @@ async function openPage(url,role='owner',access={}) {
    try{
      if(r==='director'){
        await a.click('[data-goto="students"]');assert(!a.$('[data-new]'));
+       await a.click('[data-view="4"]');assert(!a.$('[data-notes]'));assert(!a.$('[data-add]'));
        await a.click('[data-view="2"]');assert(!a.$('#bw37StudentForm'));assert(a.$('#bw37StudentSearch'));
      }else{
-       assert(!a.$('[data-bw33go="students"]'));assert(!a.$('[data-student-view]'));
+       assert(!a.$('[data-week-link]'));assert(!a.$('[data-bw33go="students"]'));assert(!a.$('[data-student-view]'));
        assert(!a.requests.includes('staff63StudentList'));
      }
    }finally{a.close()}

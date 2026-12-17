@@ -40,14 +40,15 @@
   }
   async function mount(root,ctx){
     root.innerHTML='<div class="bw63"><div class="t63-tabs" role="group" aria-label="학생 관리 보기">'+
-      [['학생 관리',0],['체험 일정',3],['유입 현황',1],['수강생·반 배정',2]].map(([x,i])=>'<button type="button" data-view="'+i+'">'+x+'</button>').join('')+
+      [['학생 관리',0],...(window.BWWeekly?[['주간 시간표',4]]:[]),['체험 일정',3],['유입 현황',1],['수강생·반 배정',2]].map(([x,i])=>'<button type="button" data-view="'+i+'">'+x+'</button>').join('')+
       '</div><div class="t63-body"></div></div>';
     const wrap=root.querySelector('.bw63'),body=wrap.querySelector('.t63-body'),$=s=>body.querySelector(s);
+    let planner=null;
     let active=-1,ticket=0,data=null,filter={},take=30,month='',pendingLead=ctx.edit&&ctx.inquiries?ctx.lead:null;
     let receipt=ctx.prefillReceipt;
     const current=n=>ctx.isCurrent()&&wrap.isConnected&&n===ticket;
     function pick(index){
-      active=index;
+      active=index;ctx.changeView?.(index);
       wrap.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.view===index)));
     }
     async function show(index,prefill){
@@ -60,6 +61,8 @@
       try {
         if(index===2){
           data=null;
+          if(!window.BW37Academic)await ctx.loadAcademic?.();
+          if(!current(n))return;
           await window.BW37Academic.renderStudents(body,{...ctx,prefillReceipt:receipt,isCurrent:()=>current(n)});
           if(!current(n))return;
           const imported=Boolean(receipt&&$('#bw37InquiryReceipt')?.value);
@@ -91,6 +94,27 @@
             window.BW57Workspace?.setGuard(()=>form.querySelector('[type=submit]')?.disabled?'저장 중입니다. 이동할까요?':dirty?'입력한 수강생 정보를 저장하지 않고 이동할까요?':'');
           }
           return;
+        }
+        if(index===4&&window.BWWeekly){
+          if(!planner)planner=window.BWWeekly.create();
+          const display=(message='',pending=false)=>planner.mount(body,{
+            data,message,pending,edit:ctx.edit,valid:()=>current(n),
+            open:(r,slot)=>editor(r,null,slot),reload:()=>{data=null;show(4)},all:()=>show(3),age:monthAge
+          });
+          if(!data){
+            display('',true);
+            try{
+              const fresh=await ctx.call('staff63StudentList',ctx.token);
+              if(!current(n))return;
+              if(!Array.isArray(fresh?.records))throw Error('학생 관리 시트의 형식을 확인하세요.');
+              data=fresh;
+            }catch(e){
+              if(!current(n))return;
+              if(/로그인이 필요|시간이 만료|권한이 중지/.test(e.message))return ctx.expired();
+              display('시트 조회 실패 · '+e.message);return;
+            }
+          }
+          display();return;
         }
         if(!data){const fresh=await ctx.call('staff63StudentList',ctx.token);if(!current(n))return;data=fresh;}
         if(!current(n))return;
@@ -247,7 +271,7 @@
       if(!lead.child||phone.length<8)return [];
       return data.records.filter(({v})=>norm(v[0])===norm(lead.child)&&phoneKey(v[5])===phone);
     }
-    function editor(item,lead){
+    function editor(item,lead,slot){
       if(lead){
         const same=match(lead);
         if(same.length>1){
@@ -258,7 +282,7 @@
       const dialog=document.createElement('dialog'),n=ticket;
       dialog.className='t63-editor';dialog.setAttribute('aria-labelledby','t63-title');
       const v=item?item.v.slice():Array(16).fill('');
-      if(!item){v[2]=date();v[10]='신청';}
+      if(!item){v[2]=date();v[10]='신청';if(slot){v[7]=slot.date;v[9]=slot.time}}
       const sets={3:data.sources,10:trial,11:enrolled,13:contact};
       const field=i=>{
         const name='name="c'+i+'"',value=safe(v[i]),attr=name+' maxlength="'+limits[i]+'"';
@@ -347,8 +371,8 @@
           if(!current(n))return;
           if(!fresh?.records?.some(r=>r.row===fresh.savedRow))throw Error('저장 결과를 확인하지 못했습니다. 새로고침해 주세요.');
           data=fresh;close();
-          if(!item){filter={};take=30;pick(0)}
-          render();
+          if(active===4){active=-1;await show(4)}
+          else{if(!item){filter={};take=30;pick(0)}render()}
           ctx.toast(fresh.auditWarning?'시트 저장 완료 · 이용 기록을 확인해 주세요.':'학생 관리 시트에 저장했습니다.',!!fresh.auditWarning);
         }catch(err){
           if(!current(n))return;
@@ -360,7 +384,7 @@
       dialog.showModal();
     }
     wrap.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(+b.dataset.view));
-    await show(ctx.prefillReceipt?2:[1,3].includes(ctx.view)?ctx.view:0);
+    await show(ctx.prefillReceipt?2:[1,2,3,4].includes(ctx.view)?ctx.view:0);
   }
   window.BW63Tracker=Object.freeze({mount});
 })();

@@ -9,8 +9,9 @@
     {key:'class',title:'클래스 운영',items:['home','classes','capacity','roster','attendance','makeups','handoff']},
     {key:'sensory',title:'오감놀이 준비',items:['experiences','themes','safety']},
     {key:'service',title:'보호자·정산',items:['tuition','documents']},
-    {key:'admin',title:'스튜디오 관리',items:['operations','courseSettings','compliance','staffCompliance','users','payroll','security']}
+    {key:'admin',title:'스튜디오 관리',items:['operations','courseSettings','compliance','staffCompliance','users','payroll','finance','security']}
   ];
+  for(const g of GROUPS)g.title=global.BW57Workspace?.titles?.[g.key]||g.title;
   const HELP={
     home:['스튜디오 운영','새로 들어온 상담과 필요한 업무를 확인해 주세요.'],
     classes:['클래스 일정','요일과 시간을 정하고 시작일과 운영 기간을 확인해 저장해 주세요. 홈페이지에 공개할 일정은 검토 후 공개해 주세요.'],
@@ -274,7 +275,7 @@
   function onPageRendered(page){
     if(!configured||!context?.state?.user||page!==context.state.page)return;
     const root=$('pageBody');if(!root)return;
-    addGuide(page,root);
+    if(page!=='home')addGuide(page,root);
     if(page==='classes')classes();
     else if(page==='users')users();
     else if(page==='operations')ops();

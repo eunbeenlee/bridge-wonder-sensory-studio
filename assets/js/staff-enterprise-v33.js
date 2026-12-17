@@ -31,6 +31,7 @@
       {name:'계정·급여·이용 기록',pages:['users','payroll','finance','security']}
     ]}
   ]);
+  for(const g of NAV)g.label=global.BW57Workspace?.titles?.[g.id]||g.label;
   const DOCUMENT_TYPES=Object.freeze([
     {type:'registration',label:'등록 확인서',note:'등록 내용 확인'},
     {type:'contract',label:'서명한 계약서 사본',note:'보관된 서명 계약서'},
@@ -74,7 +75,7 @@
       const bar=document.createElement('section');bar.id='bw33Navigation';bar.className='bw33-navigation';
       bar.setAttribute('aria-label','직원 운영 업무 메뉴');
       bar.innerHTML='<nav class="bw33-primary" aria-label="상단 업무 메뉴">'+
-        '<button type="button" class="bw33-home" data-bw33home>스튜디오 홈</button>'+
+        '<button type="button" class="bw33-home" data-bw33home>업무 홈</button>'+
         '<div class="bw33-primary-groups" id="bw33NavGroups"></div>'+
         '<div class="bw33-primary-actions">'+
           '<button type="button" class="bw33-search-trigger" id="bw33SearchToggle" aria-expanded="false" aria-controls="bw33SearchPanel">메뉴 찾기 <small>Ctrl + K</small></button>'+
@@ -156,7 +157,7 @@
   function navigate(page){
     if(!env?.state?.user||!env.can(page))return;
     closePanels();
-    if(page===env.state.page)return;
+    if(page===env.state.page&&!env.state.studentTab)return;
     env.navigate(page);
   }
   function openDocument(type){
@@ -182,12 +183,27 @@
     if(!env?.state?.user)return;
     renderShell();
     const shell=$('bw33Navigation');if(!shell)return;
-    const menu=allowed(),signature=menu.map(x=>x[0]).join('|');
+    const menu=allowed(),extras=global.BW57Workspace?.links?.().filter(x=>x.route==='weekly'||!x.href.includes('?'))||[];
+    const signature=menu.map(x=>x[0]).join('|')+'#'+extras.map(x=>x.href).join('|');
     if(navSignature!==signature){
       navSignature=signature;
       const groups=uniqueGroups(),menuById=new Map(menu.map(x=>[x[0],x]));
       $('bw33NavGroups').innerHTML=groups.map(x=>navGroupHTML(x,menuById)).join('');
       $('bw33MenuPanels').innerHTML=groups.map(x=>panelGroupHTML(x,menuById)).join('');
+      for(const g of groups){
+        const col=$('bw33Panel-'+g.id).querySelector('.bw33-panel-columns');
+        const more=extras.filter(x=>x.area===g.id);
+        if(!more.length)continue;
+        const extra=document.createElement('div');extra.className='bw33-subgroup';
+        extra.innerHTML='<h3>관련 업무</h3>';
+        for(const x of more){
+          const link=document.createElement('a');link.className='bw33-route';link.href=x.href;link.textContent=x.label;
+          if(x.route==='weekly'){
+            link.dataset.weekLink='';col.querySelector('.bw33-subgroup h3').after(link);
+          }else extra.append(link);
+        }
+        if(extra.children.length>1)col.append(extra);
+      }
       $('bw33DocShortcuts').innerHTML=DOCUMENT_TYPES.map(t=>'<button type="button" data-bw33doc="'+esc(t.type)+'">'+
         '<span>'+esc(t.label)+'</span><small>'+esc(t.note)+'</small></button>').join('');
       shell.querySelectorAll('[data-bw33group-trigger]').forEach(btn=>{
@@ -199,18 +215,18 @@
       $('bw33PdfToggle').hidden=!env.can('documents');
       updateSearch();
     }
-    const page=env.state.page,group=groupFor(page);
+    const page=env.state.page,group=groupFor(env.state.studentTab==='week'?'classes':page);
     shell.querySelectorAll('[data-bw33group-trigger]').forEach(button=>{
       const selected=button.dataset.bw33groupTrigger===group?.id;
       button.classList.toggle('is-active',selected);
     });
     shell.querySelectorAll('[data-bw33go]').forEach(button=>{
-      if(button.dataset.bw33go===page)button.setAttribute('aria-current','page');
+      if(button.dataset.bw33go===page&&env.state.studentTab!=='week')button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
     });
     shell.querySelector('[data-bw33home]')?.classList.toggle('is-active',page==='home');
     const m=menu.find(x=>x[0]===page);
-    const label=m?.[2]||'스튜디오 홈';
+    const label=env.state.studentTab==='week'?'주간 시간표':m?.[2]||'스튜디오 홈';
     $('bw33Breadcrumb').innerHTML='<span>Bridge Wonder</span><span aria-hidden="true">/</span>'+
       '<span>'+esc(group?.label||'스튜디오 홈')+'</span><span aria-hidden="true">/</span><strong>'+esc(label)+'</strong>';
     if(activePanel&&activePanel!=='search'&&activePanel!=='pdf')closePanels();

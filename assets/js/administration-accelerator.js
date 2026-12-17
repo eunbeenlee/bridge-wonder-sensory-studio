@@ -1,7 +1,7 @@
 /* Bridge Wonder V26: bounded Google RPC reads, short memory cache, no write retry. */
 (function (global) {
   'use strict';
-  const READ_METHODS=new Set(['staffCurrentUser','staffDashboard','staffListClasses','staffListInquiries','staffListRegistrations','staffListRoster','staffListAttendance','staffListUsers','staffListAudit','staffListOperations','staff32ListCompliance','staff32ListRefunds','staffListTuition','staffListDailyChecks','staffListHandoffs','staffListStaffCompliance','staff22GetCourseSettings','staff20Capacity','staff20Waitlist','staff20Makeups','staff20Themes','staff63StudentList','staff37ListStudents','staff37ListExperiences','staff20ActionCenter','staffDocTypes','staffDocSources','staffDocPreview','staffDocHistory','staffDocDownload','staff49FinanceRead']);
+  const READ_METHODS=new Set(['staffCurrentUser','staffDashboard','staffListClasses','staffListInquiries','staffListRegistrations','staffListRoster','staffListAttendance','staffListUsers','staffListAudit','staffListOperations','staff32ListCompliance','staff32ListRefunds','staffListTuition','staffListDailyChecks','staffListHandoffs','staffListStaffCompliance','staff22GetCourseSettings','staff20Capacity','staff20Waitlist','staff20Makeups','staff20Themes','staff63StudentList','staff37ListStudents','staff37ListExperiences','staff20ActionCenter','staffDocTypes','staffDocSources','staffDocPreview','staffDocHistory','staffDocDownload','staff49FinanceRead','staff45ListLessonPlans','staff45DownloadLessonPlan']);
   const TTL_MS=Object.freeze({staffDashboard:10000,staffListClasses:20000,staff20Capacity:12000,staff20Themes:16000,staff20ActionCenter:8000});
   const VIEW_CANCELED='BW24_STALE_VIEW';
   const errorOf=e=>e instanceof Error?e:Error(e?.message?String(e.message):String(e));
@@ -85,12 +85,14 @@
       const requestSession=session,read=READ_METHODS.has(name),ttl=TTL_MS[name]||0;
       const nav=read&&name!=='staffCurrentUser'&&Number.isInteger(cfg.nav)?cfg.nav:undefined;
       if(!read)invalidate();
-      const version=dataEpoch,key=ttl?name+':'+JSON.stringify(args.slice(1)):'';
+      // Overlapping list calls can share a transport. No retention of private rows.
+      const share=ttl||['staff63StudentList','staffListInquiries','staffListRoster'].includes(name);
+      const version=dataEpoch,key=share?name+':'+JSON.stringify(args.slice(1)):'';
       const guard=value=>{
         if(requestSession!==session||(nav!==undefined&&nav!==currentNav)||(read&&version!==dataEpoch))throw Error(VIEW_CANCELED);
-        return ttl?copy(value):value;
+        return share?copy(value):value;
       };
-      if(ttl) {
+      if(share) {
         const hit=cache.get(key);
         if(hit&&hit.until>now()){cacheHits++;return Promise.resolve(hit.value).then(guard);}
         if(hit)cache.delete(key);

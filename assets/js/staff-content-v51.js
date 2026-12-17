@@ -67,7 +67,7 @@
     for(const k of ['ageGroup','durationMinutes','preparation','safety','quantity','taxType'])field(k).value=item.extra?.[k]||'';
     $('editorTitle').textContent='내용 수정';$('archiveBtn').hidden=item.status==='보관';
     feedback('내용을 수정한 뒤 저장해 주세요.',false);
-    updateButtons();$('editor').scrollIntoView?.({behavior:'smooth',block:'start'});
+    updateButtons();$('editor').scrollIntoView?.({behavior:'auto',block:'start'});
   }
   function renderList(){
     const list=$('items');list.replaceChildren();
@@ -214,7 +214,7 @@
   $('entryForm').addEventListener('submit',save);
   $('entryForm').addEventListener('input',()=>{state.dirty=true;});
   $('archiveBtn').addEventListener('click',archive);
-  $('newBtn').addEventListener('click',()=>{if(!discardOkay())return;clearForm();updateButtons();$('editor').scrollIntoView?.({behavior:'smooth',block:'start'});});
+  $('newBtn').addEventListener('click',()=>{if(!discardOkay())return;clearForm();updateButtons();$('editor').scrollIntoView?.({behavior:'auto',block:'start'});});
   $('refreshBtn').addEventListener('click',()=>load(true));
   $('search').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{state.visible=50;renderList();},120);});
   $('filter').addEventListener('change',()=>{state.visible=50;renderList();});
