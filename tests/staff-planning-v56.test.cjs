@@ -134,6 +134,12 @@ console.log('PASS V56 server permissions, read-only source imports, append-only 
  assert.equal(savedPlan.cohorts[0].seats,2);assert.match(el('bw56SaveStatus').textContent,/저장 완료/);
  assert.equal(calls.filter(x=>x==='staff56PlanningRead').length,1);
  assert.equal(calls.filter(x=>x==='staff56PlanningSave').length,1);
+ el('bw56AddMaterial').click();el('bw56AddMaterial').click();
+ assert.equal(el('bw56Materials').children.length,2);
+ const expected=el('bw56Materials').lastElementChild.querySelector('[data-key="label"]');
+ assert.equal(w.document.activeElement,expected);assert(el('bw56Save').disabled);
+ assert.match(el('bw56Calculation').textContent,/재료명을 입력/);
+ expected.value='테스트';expected.dispatchEvent(new w.Event('input',{bubbles:true}));assert(!el('bw56Save').disabled);
  dom.window.close();
  const offline=new JSDOM(read('staff/planning/index.html'),{url:'https://bridgewonder.bridgeacademy.co.kr/staff/planning/',runScripts:'outside-only'});
  const o=offline.window;o.sessionStorage.setItem('bw17_staff_session','fixture');o.BW27Bridge={request:async name=>{if(name==='staffCurrentUser')return {role:'owner'};throw Error('server module unavailable');}};

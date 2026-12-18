@@ -258,13 +258,14 @@
       $('[data-xlsx]').onclick=async e=>{
         const button=e.currentTarget,n=ticket;
         if(!visible.length||!confirm('현재 검색 결과 '+visible.length+'명의 연락처와 메모가 포함됩니다. 업무용 기기에 엑셀 파일을 저장할까요?'))return;
+        const selected=visible.slice(),sources=data.sources.slice();
         button.disabled=true;button.textContent='준비 중…';
         try{
           if(!window.BW66Excel)await new Promise((resolve,reject)=>{
             const el=document.createElement('script');el.src='/assets/js/staff-excel-v66.js?v=66';
             el.onload=resolve;el.onerror=()=>reject(Error('엑셀 도구를 다시 불러와 주세요.'));document.head.append(el);
           });
-          if(current(n))await window.BW66Excel(visible.slice(),data.sources,()=>current(n));
+          if(current(n))await window.BW66Excel(selected,sources,()=>current(n));
         }catch(err){if(current(n))ctx.toast(err.message,true)}
         finally{button.disabled=false;button.textContent='엑셀 저장'}
       };

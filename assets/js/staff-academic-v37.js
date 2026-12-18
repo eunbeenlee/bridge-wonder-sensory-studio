@@ -50,7 +50,7 @@
     if(!records.length)return '<tr><td colspan="6" class="bw37-empty">검색 결과가 없습니다.</td></tr>';
     return records.map(s=>{
       const label=(s.classIds?.length?s.classIds.join(' · '):s.classId)||'협의 전';
-      return '<tr><td><strong>'+esc(s.child)+'</strong><small>'+esc(s.birth||'생년월일 확인 전')+'</small></td>'+
+      return '<tr><td><strong>'+esc(s.child)+'</strong><small>'+esc(s.birth||'생년월일 확인 전')+'</small><small>'+esc(s.id)+'</small></td>'+
         '<td>'+esc(label)+'</td><td>'+esc(s.guardian||'—')+'</td>'+
         '<td>'+esc(s.phone||'—')+'</td>'+
         '<td><span class="bw37-pill">'+esc(s.status==='임시등록'?'기본정보 접수':s.status)+'</span></td><td>'+
@@ -195,17 +195,32 @@
       const receipt=$('bw37ConsultSelect').value;
       const source=inquiries.find(x=>x.receipt===receipt);
       if(!source)return context.toast('상담 접수번호를 선택해 주세요.',true);
-      if(manual.some(s=>s.inquiryReceipt===receipt))
-        return context.toast('이미 학생 기본정보에 등록된 상담 접수입니다.',true);
       if(!canReplace())return;
+      const same=s=>norm(s.child)===norm(source.child)&&digits(source.phone)&&digits(s.phone)===digits(source.phone);
+      const existing=manual.concat(online).filter(s=>s.inquiryReceipt===receipt||same(s));
+      if(existing.length){
+        $('bw37StudentSearch').value=existing[0].child;list();
+        if(existing.length===1&&manual.includes(existing[0]))setStudent(existing[0]);
+        else $('bw37StudentRows').scrollIntoView({block:'center'});
+        return context.toast('이미 등록된 학생입니다. 기존 정보를 확인하세요.');
+      }
+      const linked=tracker?.records.filter(r=>same({child:r.v[0],phone:r.v[5]}))||[];
+      if(linked.length>1||linked[0]?.contacts[7])return context.toast('학생 관리표에서 기존 학생의 등록 정보를 확인하세요.',true);
+      const found=linked[0];
       reset();
+      if(found){
+        connection(found);
+        $('bw37Birth').value=found.v[1]||'';
+        $('bw37Joined').value=found.v[2]||today();
+        $('bw37Email').value=found.contacts[5]||'';
+      }
       edited=true;
       $('bw37InquiryReceipt').value=receipt;
       if(form.elements.channel6)form.elements.channel6.value=receipt;
       $('bw37InquiryConnection').hidden=false;
       $('bw37InquiryConnection').textContent='상담 접수번호: '+receipt;
       $('bw37Child').value=source.child||'';
-      $('bw37Guardian').value=source.guardian||'';
+      $('bw37Guardian').value=source.guardian||found?.v[4]||'';
       $('bw37Phone').value=String(source.phone||'').replace(/[^0-9]/g,'');
       $('bw37Weekly').value=['주 1회','주 2회'].includes(source.weekly)?source.weekly:'미정';
       $('bw37StudentFeedback').textContent='상담 내용을 불러왔습니다. 확인한 뒤 기본정보를 저장해 주세요.';
@@ -309,7 +324,7 @@
       if(match){
         $('bw37ConsultSelect').value=match.receipt;
         $('bw37ImportInquiry').click();
-      }
+      }else context.toast('최근 접수 목록에서 찾지 못했습니다. 학생 관리표에서 이름으로 검색하세요.',true);
     }
   }
   const imageOptions=value=>opts(imageChoices.map(x=>({value:x[0],label:x[1]})),value);

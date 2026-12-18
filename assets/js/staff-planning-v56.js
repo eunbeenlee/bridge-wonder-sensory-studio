@@ -102,7 +102,9 @@
      computed=null;
      for(const id of ['bw56Groups','bw56Children','bw56Fill','bw56TermReceipts','bw56MaterialSubtotal','bw56PerChild','bw56Receipts','bw56Profit','bw56Balance','bw56Shortfall'])output(id,'—');
      $('bw56Sensitivity').replaceChildren();$('bw56Months').replaceChildren();$('bw56Outside').textContent='';
-     msg('bw56Calculation',String(e.message||'입력값을 확인해 주세요.'),true);
+     const needsName=Array.from($('bw56Materials').querySelectorAll('[data-key="label"]')).some(input=>!input.value.trim());
+     if(needsName)msg('bw56Calculation','재료명을 입력하면 비용을 다시 계산합니다.');
+     else msg('bw56Calculation',String(e.message||'입력값을 확인해 주세요.'),true);
    }
    controls();
  }
@@ -190,7 +192,12 @@
  $('bw56AddCohort').addEventListener('click',()=>{
    appendRow('cohort',{start:$('bw56-startMonth').value+'-01',capacity:4,seats:3,groups:1});changed();
  });
- $('bw56AddMaterial').addEventListener('click',()=>{appendRow('material',{label:'',unit:'개',price:0,qty:1});changed();});
+ $('bw56AddMaterial').addEventListener('click',()=>{
+   const list=$('bw56Materials'),blank=Array.from(list.querySelectorAll('[data-key="label"]')).find(input=>!input.value.trim());
+   if(blank){blank.focus();return}
+   appendRow('material',{label:'',unit:'개',price:0,qty:1});changed();
+   list.lastElementChild.querySelector('[data-key="label"]').focus();
+ });
  $('bw56ImportMaterial').addEventListener('click',()=>{
    const index=$('bw56MaterialSource').value;if(index===''||busy)return;
    const r=sources.materials[Number(index)];if(!r)return;

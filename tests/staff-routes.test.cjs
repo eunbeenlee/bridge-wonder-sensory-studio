@@ -151,6 +151,17 @@ async function openPage(url,role='owner',access={}) {
    assert(!JSON.stringify(w.sessionStorage).includes('family@example.test'));enroll.verify('registration');
    console.log('PASS contact search, invalid URLs, confirmed enrollment, link reuse and immediate saved roster');
  }finally{enroll.close()}
+ const direct=await openPage('');
+ try{
+   const {click,$}=direct;
+   await click('[data-goto="inquiries"]');
+   assert.equal($('[data-bw37inquiry]').textContent,'정규생 DB');
+   await click('[data-bw37inquiry="SAMPLE01"]');
+   assert.equal($('#bw37Child').value,lead.child);
+   assert.equal($('#bw37StudentForm [name=channel6]').value,'SAMPLE01');
+   assert.equal($('#bw37Status').value,'임시등록');
+   direct.verify('direct consultation intake');
+ }finally{direct.close()}
  const pages={workbench:'staff58WorkspaceSnapshot',integration:'staff55SystemStatus',planning:'staff56PlanningRead',...Object.fromEntries(['content','curriculum','costs','materials','templates','settings'].map(x=>[x,'staff51ListContent']))};
  for(const [p,method] of Object.entries(pages)){
   const a=await openPage(p+'/');
