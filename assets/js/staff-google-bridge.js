@@ -9,7 +9,9 @@
   const ENDPOINT = 'https://script.google.com/macros/s/AKfycbwQVKOruJFxxUHVrsrsDvIpv95jz-ag5SbozlJcJ9mDNrpdGFyYp-uIsT2y2_-3n-xa/exec';
   const PROTOCOL = 'BW_STAFF_V27';
   const STATUS = () => document.getElementById('bw27-server-status');
+  let statusText;
   const msg = (text, warning) => {
+    statusText=[text,warning];
     const node = STATUS();
     if (node) {
       node.textContent = text;
@@ -26,7 +28,7 @@
   // V29 diagnostics track only method names and elapsed time, never arguments or tokens.
   let transportHistory = [];
   let bridgeVerified = false;
-  let healthPromise = null;
+  let healthPromise = null,trackerVersion = 0;
   function checkHealth(force=false) {
     // A manual recheck must revalidate, not reuse a prior verified state.
     if(force)bridgeVerified=false;
@@ -66,6 +68,7 @@
       if (!data || data.ok !== true) throw Error(String(data && data.message || '요청을 완료하지 못했습니다. 다시 확인해 주세요.'));
       if (name === 'bridgeHealth') {
         if (!data.value || data.value.transport !== 'google-apps-script' || data.value.version !== '27.0.0') throw Error('운영 시스템 버전이 일치하지 않습니다. 관리 담당자에게 확인해 주세요.');
+        trackerVersion = data.value.tracker===66?66:0;
         bridgeVerified = true;
       }
       if (count === 1) msg('운영 시스템에 연결되었습니다.', false);
@@ -116,17 +119,22 @@
       slow:transportHistory.filter(x=>x.elapsedMs>=3000).length
     })
   });
+  function bind(){
+  if(statusText)msg(...statusText);
   const check = document.getElementById('bw27-check-server');
   if (check) check.addEventListener('click', async () => {
     check.disabled=true;
     msg('운영 시스템에 연결하고 있습니다…',false);
     try {
       await checkHealth(true);
-      msg('연결 상태를 확인했습니다. 로그인할 수 있습니다.',false);
+      msg('연결 상태를 확인했습니다. 로그인할 수 있습니다.'+(trackerVersion?' · 학생 관리표 연결 지원':' '),false);
     } catch (_) { /* Error already reported by request(). */ }
     finally { check.disabled=false; }
   });
+  }
   msg('운영 시스템에 연결하고 있습니다…',false);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});
+  else bind();
   // No password or private data is sent by this one-time anonymous health probe.
   Promise.resolve().then(()=>checkHealth()).then(()=>{
     msg('운영 시스템에 연결되었습니다. 로그인할 수 있습니다.',false);

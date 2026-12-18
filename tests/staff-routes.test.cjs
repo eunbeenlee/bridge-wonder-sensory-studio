@@ -20,6 +20,8 @@ async function openPage(url,role='owner',access={}) {
  for(const k of ['read','write'])user.permissions[k]=Object.fromEntries(Object.entries(caps).map(([p,v])=>[p,v[k].includes(role)]));
  if(access.viewOnly)user.permissions.write.students=false;
  const noRows=['staff20Waitlist','staffListRoster','staffDocSources','staffDocHistory','staff20Themes','staffListRegistrations','staff20Makeups','staffListDailyChecks','staffListOperations','staff32ListCompliance','staffListStaffCompliance','staffListUsers','staffListAudit','staffListHandoffs','staffListAttendance'];
+ const contactFields=['당근 ID','인스타그램 ID','웹사이트','네이버 ID','카카오톡 ID','이메일','홈페이지 접수번호','학생번호'];
+ const tracked={v:[...child],row:6,rev:'version',contacts:['가상아이디','@sample','https://example.test','','','family@example.test','','']};
  const answer=(name,args)=>{
    requests.push(name);
    switch(name){
@@ -28,8 +30,13 @@ async function openPage(url,role='owner',access={}) {
     case 'staffDashboard':return {role,classCount:0,newInquiries:1,pendingEnrollments:0};
     case 'staff20ActionCenter':return {items:[]};
     case 'staffListInquiries':return [lead,{...lead,receipt:'SAMPLE02',child:child[0],displayName:child[0],phone:'01000000000'}];
-    case 'staff63StudentList':return {records:access.records||[{row:6,v:child,rev:'version'}],at:'2026-12-16',sources,summary:[...sources,'경로 미입력 등','합계'].map((s,i)=>[s,Number(i===0||i===18),0,0,0])};
-    case 'staff37ListStudents':return {manual:[],online:[],classes:[],inquiries:[lead]};
+    case 'staff63StudentList':return {contactFields,records:access.records||[tracked],at:'2026-12-16',sources,summary:[...sources,'경로 미입력 등','합계'].map((s,i)=>[s,Number(i===0||i===18),0,0,0])};
+    case 'staff37ListStudents':return {manual:[],online:[],classes:[{id:'BW-TUE',day:'화',time:'10:00'}],inquiries:[lead]};
+    case 'staff66Enroll':{
+      const [,p,track]=args;assert.equal(track.rev,tracked.rev);assert.equal(p.child,tracked.v[0]);
+      const id='BW-S-123456ABCDEF';tracked.v[11]='등록';tracked.contacts[7]=id;tracked.rev='next';
+      return {ok:true,id,revision:1,tracker:{records:[tracked],sources,contactFields,at:'2026-12-16',savedRow:6}};
+    }
     case 'staffDocTypes':return [{id:'notice',label:'안내문'}];
     case 'staffListClasses':return {rows:[],templates:[]};
     case 'staff20Capacity':case 'staff37ListExperiences':case 'staff22GetCourseSettings':return {rows:[]};
@@ -117,6 +124,33 @@ async function openPage(url,role='owner',access={}) {
    console.log('PASS inquiry handoff, original source preservation, unsaved edits, transfer without auto-enrollment');
    await click('#logoutBtn');assert($('#workspace').hidden);assert.equal($('#pageBody').textContent,'');
  }finally{app.close()}
+ const enroll=await openPage('');
+ try{
+   const {click,w,d,$,requests}=enroll;
+   assert($('[data-enroll-link]'));await click('[data-goto="students"]');
+   assert.equal(d.querySelectorAll('.t66-sheet thead th').length,25);
+   for(const mode of ['card','grid'])await click('[data-layout="'+mode+'"]');
+   for(const q of ['가상아이디','@sample','EXAMPLE.test','01000000000']){
+     $('[data-filter=q]').value=q;$('[data-filter=q]').dispatchEvent(new w.Event('input'));
+     assert($('[data-row="6"]'));
+   }
+   await click('[data-row="6"]');
+   $('[name=channel2]').value='javascript:void(0)';await click('dialog button[type=submit]');
+   assert(!requests.includes('staff63StudentSave'));assert.match($('[data-note]').textContent,/웹사이트/);
+   await click('[data-close]');await click('[data-enroll="6"]');
+   assert.equal($('#bw37Status').value,'재원');assert.equal($('#bw37Email').value,'family@example.test');
+   assert($('#bw66Sync').checked);assert(!requests.includes('staff66Enroll'));
+   $('#bw37Relation').value='모';$('#bw37Class1').value='BW-TUE';
+   $('#bw37Verified').value='2026-12-16';$('#bw37Evidence').value='예시 확인서';
+   await click('#bw37StudentForm [type=submit]');
+   assert.equal(requests.filter(x=>x==='staff66Enroll').length,1);
+   assert.match($('#bw66Result').textContent,/학생 관리표를 저장/);
+   await click('[data-view="0"]');await click('[data-enroll="6"]');
+   assert.equal($('#bw37StudentId').value,'BW-S-123456ABCDEF');
+   for(const method of ['staff37ListStudents','staff63StudentList'])assert.equal(requests.filter(m=>m===method).length,1);
+   assert(!JSON.stringify(w.sessionStorage).includes('family@example.test'));enroll.verify('registration');
+   console.log('PASS contact search, invalid URLs, confirmed enrollment, link reuse and immediate saved roster');
+ }finally{enroll.close()}
  const pages={workbench:'staff58WorkspaceSnapshot',integration:'staff55SystemStatus',planning:'staff56PlanningRead',...Object.fromEntries(['content','curriculum','costs','materials','templates','settings'].map(x=>[x,'staff51ListContent']))};
  for(const [p,method] of Object.entries(pages)){
   const a=await openPage(p+'/');

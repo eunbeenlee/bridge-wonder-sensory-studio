@@ -86,7 +86,7 @@
       const nav=read&&name!=='staffCurrentUser'&&Number.isInteger(cfg.nav)?cfg.nav:undefined;
       if(!read)invalidate();
       // Overlapping list calls can share a transport. No retention of private rows.
-      const share=ttl||['staff63StudentList','staffListInquiries','staffListRoster'].includes(name);
+      const share=ttl||['staff63StudentList','staff37ListStudents','staffListInquiries','staffListRoster'].includes(name);
       const version=dataEpoch,key=share?name+':'+JSON.stringify(args.slice(1)):'';
       const guard=value=>{
         if(requestSession!==session||(nav!==undefined&&nav!==currentNav)||(read&&version!==dataEpoch))throw Error(VIEW_CANCELED);

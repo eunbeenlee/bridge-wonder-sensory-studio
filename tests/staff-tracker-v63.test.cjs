@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const read=name=>fs.readFileSync('server/apps-script/'+name+'.gs','utf8');
 const bridge=read('StaffBridge'), blank=()=>Array(16).fill('');
-const rows=Array.from({length:300},blank),formulas=rows.map(blank);
+const full=()=>Array(24).fill('');
+const rows=Array.from({length:300},full),formulas=rows.map(full);
 let allowed=true;
 const range=(first,length)=>({
   getValues:()=>rows.slice(first-6,first-6+length).map(r=>r.slice()),
@@ -11,7 +12,7 @@ const range=(first,length)=>({
   setValues:([r])=>{rows[first-6]=r.map(x=>typeof x==='string'?x.replace(/^'/,''):x);}
 });
 const ctx={sources:['당근','공식 홈페이지'],sheet:{getRange:(first,col,length,width)=>{
-  assert.equal(col,2);assert.equal(width,16);assert(first>=6&&first+length<=306);return range(first,length);
+  assert.equal(col,2);assert.equal(width,24);assert(first>=6&&first+length<=306);return range(first,length);
 }},summary:{getRange:key=>({getValues:()=>[]})}};
 const env={Date,Utilities:{parseDate:s=>new Date(s),formatDate:d=>d.toISOString().slice(0,10)},
   bw17Now_:()=>'',bw17Hash_:s=>require('node:crypto').createHash('sha256').update(s).digest('hex'),
@@ -43,6 +44,34 @@ for(const [i,x] of [[1,'2025-02-29'],[9,'24:00'],[3,'unlisted'],[5,'bad']]){
   const vv=changed.v.slice();vv[i]=x;assert.throws(()=>write({...changed,v:vv}));
 }
 allowed=false;assert.throws(()=>write(changed),/편집 권한/);allowed=true;
-formulas[2][3]='=B1';assert.throws(()=>write(changed),/계산식/);
+const contacts=['테스트 당근','@sample.test','https://example.test','네이버','대화명','mock@example.test','BW-SAMPLE000123',''];
+env.bw17Email_=x=>x.includes('@');
+const newer=write({...changed,contacts}).records[0];
+assert.deepEqual([...newer.contacts],contacts);
+assert.equal(newer.v.length,16);
+assert.throws(()=>write(changed),/변경/);
+assert.throws(()=>write({...newer,contacts:contacts.map((x,i)=>i===2?'javascript:void(0)':x)}),/웹사이트/);
+assert.throws(()=>write({...newer,contacts:contacts.map((x,i)=>i===7?'BW-S-123456ABCDEF':x)}),/학생번호/);
+assert.deepEqual([...write({row:newer.row,rev:newer.rev,v:newer.v}).records[0].contacts],contacts);
+env.bw24Require_=()=>{};env.bw17Audit_=()=>{};env.bw63Tracker_=()=>ctx;
+env.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
+env.bw37ValidateStudent_=p=>p;
+const profile={child:v[0],birth:v[1],guardian:'가상보호자',email:contacts[5],phone:v[5],classIds:['MON'],status:'재원'};
+let saves=0;
+env.staff37SaveStudent=()=>{saves++;return {ok:true,id:'BW-S-123456ABCDEF',revision:saves}};
+assert.throws(()=>env.staff66Enroll('read',profile,newer),/차단/);
+assert.throws(()=>env.staff66Enroll('masked',profile,newer),/권한/);
+assert.equal(saves,0);
+const result=env.staff66Enroll('owner',profile,newer),linked=result.tracker.records[0];
+assert.equal(linked.contacts[7],result.id);assert.equal(linked.v[11],'등록');assert.equal(linked.v[14],'MON');assert.equal(linked.v[15],v[15]);
+const conflict=env.staff66Enroll('owner',{...profile,id:result.id,status:'휴원'},newer);
+assert.equal(conflict.ok,true);assert.match(conflict.trackerError,/변경/);assert.equal(saves,2);
+const held=env.staff66Enroll('owner',{...profile,id:result.id,status:'휴원'},linked).tracker.records[0];
+assert.equal(held.v[11],'보류');
+const other=blank();other[0]='가상학생';other[7]='2027-01-13';other[9]='11:30';other[10]='예약 확정';
+for(let i=0;i<4;i++)write({row:0,v:other.map((x,j)=>j===0?x+i:x)});
+assert.throws(()=>write({row:0,v:other}),/정원/);
+console.log('PASS 24-column round trip, link, enrollment, permission, conflict and four-seat guard');
+formulas[2][3]='=B1';assert.throws(()=>write(held),/계산식/);
 assert.equal(rows[0][6],'partial');
 console.log('PASS student permissions, bounded writes, date/time, partial rows, formula safety, duplicates, edit conflicts, summary readback');

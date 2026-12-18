@@ -67,6 +67,7 @@ const BW27_METHODS_ = Object.freeze({
   staff20Themes: staff20Themes,
   staff20SaveTheme: staff20SaveTheme,
   staff63StudentList: staff63StudentList,
+  staff66Enroll: staff66Enroll,
   staff63StudentSave: staff63StudentSave,
   staff37ListStudents: staff37ListStudents,
   staff37SaveStudent: staff37SaveStudent,
@@ -104,7 +105,7 @@ function doPost(e) {
     const request = JSON.parse(body);
     if (body.length<=256 && request && request.protocol==='BW_VISITS_1') return bw27Json_(bwTrafficCount_(request));
     if (!request || typeof request !== 'object' || Array.isArray(request) || request.protocol !== 'BW_STAFF_V27') throw Error('요청 형식이 올바르지 않습니다.');
-    if (request.method === 'bridgeHealth') return bw27Json_({ok:true,value:{version:'27.0.0',transport:'google-apps-script'}});
+    if (request.method === 'bridgeHealth') return bw27Json_({ok:true,value:{version:'27.0.0',transport:'google-apps-script',tracker:66}});
     if (typeof request.method !== 'string' || !Object.prototype.hasOwnProperty.call(BW27_METHODS_,request.method))
       throw Error('허용되지 않은 업무 요청입니다.');
     if (!Array.isArray(request.args) || request.args.length > 8) throw Error('전달된 인수가 올바르지 않습니다.');
@@ -181,6 +182,7 @@ function staffTrafficInsights(token,days) {
 // Student inquiry tracker. Its ID is stored only in this script's private properties.
 // Column A and the entire summary sheet belong to the workbook.
 const BW63_FIELDS_ = ['학생 이름','생년월일','최초 문의일','유입경로','보호자 이름','전화번호','상담 시 나이','체험 날짜','체험 요일','체험 시간','체험 상태','정규 등록','다음 연락일','문의 수단','정규반','상담 메모'];
+const BW66_CONTACTS_ = ['당근 ID','인스타그램 ID','웹사이트','네이버 ID','카카오톡 ID','이메일','홈페이지 접수번호','학생번호'];
 const BW63_DATES_ = [1,2,7,12];
 function bw63Access_(token,mode) {
   const u=bw24Authorized_(token,'students',mode,['owner','director']);
@@ -195,7 +197,7 @@ function bw63Tracker_() {
   catch(_){throw Error('학생 관리 시트에 접근하지 못했습니다. 운영 계정의 공유 권한을 확인하세요.');}
   const sheet=book.getSheetByName('학생 관리'),summary=book.getSheetByName('유입 현황');
   if(!sheet||!summary||sheet.getMaxRows()<305||book.getSpreadsheetTimeZone()!=='Asia/Seoul'||
-    sheet.getRange(5,2,1,16).getDisplayValues()[0].join('|')!==BW63_FIELDS_.join('|'))
+    sheet.getRange(5,2,1,24).getDisplayValues()[0].join('|')!==BW63_FIELDS_.concat(BW66_CONTACTS_).join('|'))
     throw Error('학생 관리 시트의 탭 이름, 제목 행 또는 시간대를 확인하세요.');
   const sources=summary.getRange('B6:B22').getDisplayValues().map(r=>r[0].trim());
   if(sources.some(s=>!s)||new Set(sources).size!==17)throw Error('유입 현황의 경로 목록을 확인하세요.');
@@ -215,13 +217,13 @@ function bw63Values_(row) {
 }
 function bw63Version_(row,values) {return bw17Hash_(JSON.stringify([row,values]));}
 function bw63Snapshot_(ctx) {
-  const values=ctx.sheet.getRange(6,2,300,16).getValues(),records=[];
+  const values=ctx.sheet.getRange(6,2,300,24).getValues(),records=[];
   values.forEach((raw,index)=>{
     if(!raw[0])return;
     const row=index+6,v=bw63Values_(raw);
-    records.push({row,v,rev:bw63Version_(row,v)});
+    records.push({row,v:v.slice(0,16),contacts:v.slice(16),rev:bw63Version_(row,v)});
   });
-  return {records,sources:ctx.sources,summary:ctx.summary.getRange('B6:F24').getValues(),at:bw17Now_()};
+  return {records,contactFields:BW66_CONTACTS_,sources:ctx.sources,summary:ctx.summary.getRange('B6:F24').getValues(),at:bw17Now_()};
 }
 function staff63StudentList(token) {
   const user=bw63Access_(token,'read');
@@ -248,21 +250,41 @@ function bw63Clean_(raw,old,sources) {
   v[8]=v[7]?'일월화수목금토'[new Date(v[7]+'T00:00:00Z').getUTCDay()]:'';
   return v;
 }
-function bw63Write_(ctx,p) {
+function bw66Contacts_(p,old,studentId) {
+  const prior=old.slice(16);
+  const a=p.contacts===undefined?prior:p.contacts;
+  if(!Array.isArray(a)||a.length!==8)throw Error('연락 채널을 다시 확인하세요.');
+  const out=a.map((v,i)=>{
+    if(typeof v!=='string'||v.length>[80,80,500,80,80,180,80,40][i]||/[\x00-\x1f]/.test(v))throw Error(BW66_CONTACTS_[i]+' 입력값을 확인하세요.');
+    return v.trim();
+  });
+  if(out[1]!==prior[1]&&out[1]&&!/^@?[A-Za-z0-9._]{1,30}$/.test(out[1]))throw Error('인스타그램 ID를 확인하세요.');
+  if(out[2]!==prior[2]&&out[2]&&!/^https?:\/\/[^\s\/@?#]+(?:[/?#][^\s]*)?$/i.test(out[2]))throw Error('웹사이트 주소를 확인하세요.');
+  if(out[5]!==prior[5]&&out[5]&&!bw17Email_(out[5]))throw Error('이메일을 확인하세요.');
+  if(out[7]!==prior[7]||(studentId&&prior[7]&&prior[7]!==studentId))throw Error('학생번호를 다시 확인하세요.');
+  if(studentId)out[7]=studentId;
+  return out;
+}
+function bw63Write_(ctx,p,studentId) {
   if(!p||!Number.isInteger(p.row)||(p.row!==0&&(p.row<6||p.row>305)))throw Error('학생 행을 확인하세요.');
-  const grid=ctx.sheet.getRange(6,2,300,16),values=grid.getValues(),formulas=grid.getFormulas();
+  const grid=ctx.sheet.getRange(6,2,300,24),values=grid.getValues(),formulas=grid.getFormulas();
   const i=p.row?p.row-6:values.findIndex((r,k)=>r.every(x=>x==='')&&!formulas[k].some(Boolean));
   if(i<0)throw Error('시트 300칸을 모두 사용했습니다. 집계 범위를 확장하세요.');
   const row=i+6,old=bw63Values_(values[i]);
   if(p.row&&(!old[0]||bw63Version_(row,old)!==p.rev))throw Error('시트가 변경되었습니다. 새로고침 후 다시 수정하세요.');
-  const v=bw63Clean_(p.v,old,ctx.sources);
+  const v=bw63Clean_(p.v,old,ctx.sources).concat(bw66Contacts_(p,old,studentId));
+  if(v[23]&&values.some((a,k)=>k!==i&&a[23]===v[23]))throw Error('다른 행에 연결된 학생번호입니다.');
+  if(v[10]==='예약 확정'&&[7,9,10].some(n=>v[n]!==old[n])){
+    if(!v[7]||!v[9])throw Error('예약 날짜와 시간을 확인하세요.');
+    if(values.filter((a,k)=>k!==i&&['참석','예약 확정'].includes(a[10])).map(bw63Values_).filter(a=>a[7]===v[7]&&a[9]===v[9]).length>=4)throw Error('체험 정원이 찼습니다. 일정을 확인해 주세요.');
+  }
   const digits=x=>x.replace(/\D/g,'');
   if(values.some((r,k)=>k!==i&&String(r[0]).trim()===v[0]&&
     ((v[5]&&digits(String(r[5]))===digits(v[5]))||(v[1]&&bw63Values_(r)[1]===v[1])||
     (!v[5]&&!v[1]&&v[2]===bw63Values_(r)[2]&&v[4]===String(r[4]))))&&
     (!p.row||[0,1,2,4,5].some(n=>v[n]!==old[n])))throw Error('같은 학생의 기록이 있습니다. 기존 학생을 검색하세요.');
   if(formulas[i].some(Boolean))throw Error('계산식이 있는 행은 보호됩니다. 시트에서 수식을 확인하세요.');
-  const range=ctx.sheet.getRange(row,2,1,16);
+  const range=ctx.sheet.getRange(row,2,1,24);
   if(!range.canEdit())throw Error('학생 관리 시트의 편집 권한이 필요합니다.');
   const out=v.map((s,n)=>{
     if(s===old[n])return values[i][n];
@@ -279,18 +301,39 @@ function bw63Write_(ctx,p) {
   range.setValues([out]);
   SpreadsheetApp.flush();
   const result=bw63Snapshot_(ctx),saved=result.records.find(x=>x.row===row);
-  if(!saved||saved.v.some((s,n)=>s!==v[n]))throw Error('시트 반영값이 다릅니다. 다시 저장하기 전에 새로고침해 주세요.');
+  if(!saved||saved.v.concat(saved.contacts).some((s,n)=>s!==v[n]))throw Error('시트 반영값이 다릅니다. 다시 저장하기 전에 새로고침해 주세요.');
   return Object.assign(result,{savedRow:row});
 }
-function staff63StudentSave(token,p) {
+function staff63StudentSave(token,p) {return bw66Save_(token,p);}
+function bw66Save_(token,p,studentId) {
   const user=bw63Access_(token,'write');
   bw24Require_(user,'students','read');
   const lock=LockService.getScriptLock();
   lock.waitLock(12000);
   try {
-    const result=bw63Write_(bw63Tracker_(),p);
+    const result=bw63Write_(bw63Tracker_(),p,studentId);
     try {bw17Audit_(user,p.row?'학생 수정':'학생 추가','학생 관리 '+result.savedRow+'행','성공','');}
     catch(_){result.auditWarning=true;}
     return result;
   } finally {lock.releaseLock();}
+}
+
+// One round trip. Preserve an acknowledged enrollment even if the tracker changed.
+function staff66Enroll(token,p,track) {
+  const u=bw63Access_(token,'write');
+  bw24Require_(u,'students','read');
+  if(!track||!Array.isArray(track.v)||track.v.length!==16||!Array.isArray(track.contacts)||track.contacts.length!==8)throw Error('학생 관리표를 새로고침하세요.');
+  if(track.contacts[7]&&track.contacts[7]!==p.id)throw Error('이미 다른 학생과 연결되었습니다.');
+  const a=bw37ValidateStudent_(p);
+  if(track.row&&!track.contacts[7]&&a.child!==String(track.v[0]).trim())throw Error('학생 이름이 다릅니다. 관리표에서 먼저 확인하세요.');
+  const v=track.v.slice();
+  v[0]=a.child;v[1]=a.birth||v[1];v[4]=a.guardian;
+  if(String(v[5]).replace(/\D/g,'')!==a.phone)v[5]=a.phone;
+  v[11]=({재원:'등록',휴원:'보류',퇴원:'미등록',임시등록:'상담 중'})[a.status];
+  v[14]=a.classIds.join(', ');
+  track.v=v;track.contacts[5]=a.email;
+  const result=staff37SaveStudent(token,p);
+  try {result.tracker=bw66Save_(token,track,result.id);}
+  catch(err){result.trackerError=String(err.message||'학생 관리표를 확인해 주세요.').slice(0,180);}
+  return result;
 }

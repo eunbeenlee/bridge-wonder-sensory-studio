@@ -183,7 +183,7 @@
     if(!env?.state?.user)return;
     renderShell();
     const shell=$('bw33Navigation');if(!shell)return;
-    const menu=allowed(),extras=global.BW57Workspace?.links?.().filter(x=>x.route==='weekly'||!x.href.includes('?'))||[];
+    const menu=allowed(),extras=global.BW57Workspace?.links?.().filter(x=>['weekly','enrolled'].includes(x.route)||!x.href.includes('?'))||[];
     const signature=menu.map(x=>x[0]).join('|')+'#'+extras.map(x=>x.href).join('|');
     if(navSignature!==signature){
       navSignature=signature;
@@ -198,7 +198,9 @@
         extra.innerHTML='<h3>관련 업무</h3>';
         for(const x of more){
           const link=document.createElement('a');link.className='bw33-route';link.href=x.href;link.textContent=x.label;
-          if(x.route==='weekly'){
+          if(x.route==='enrolled'){
+            link.dataset.enrollLink='';col.querySelector('[data-bw33go="students"]').after(link);
+          }else if(x.route==='weekly'){
             link.dataset.weekLink='';col.querySelector('.bw33-subgroup h3').after(link);
           }else extra.append(link);
         }
@@ -221,12 +223,16 @@
       button.classList.toggle('is-active',selected);
     });
     shell.querySelectorAll('[data-bw33go]').forEach(button=>{
-      if(button.dataset.bw33go===page&&env.state.studentTab!=='week')button.setAttribute('aria-current','page');
+      if(button.dataset.bw33go===page&&!['week','enrolled'].includes(env.state.studentTab))button.setAttribute('aria-current','page');
       else button.removeAttribute('aria-current');
+    });
+    shell.querySelectorAll('[data-week-link],[data-enroll-link]').forEach(a=>{
+      if(page==='students'&&env.state.studentTab===(a.hasAttribute('data-week-link')?'week':'enrolled'))a.setAttribute('aria-current','page');
+      else a.removeAttribute('aria-current');
     });
     shell.querySelector('[data-bw33home]')?.classList.toggle('is-active',page==='home');
     const m=menu.find(x=>x[0]===page);
-    const label=env.state.studentTab==='week'?'주간 시간표':m?.[2]||'스튜디오 홈';
+    const label=env.state.studentTab==='week'?'주간 시간표':env.state.studentTab==='enrolled'?'정규생 DB':m?.[2]||'스튜디오 홈';
     $('bw33Breadcrumb').innerHTML='<span>Bridge Wonder</span><span aria-hidden="true">/</span>'+
       '<span>'+esc(group?.label||'스튜디오 홈')+'</span><span aria-hidden="true">/</span><strong>'+esc(label)+'</strong>';
     if(activePanel&&activePanel!=='search'&&activePanel!=='pdf')closePanels();

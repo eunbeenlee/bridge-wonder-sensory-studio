@@ -51,7 +51,7 @@ const routines={
  ['수강 종료 서류','요청된 확인서·계약서 사본 등 발급 이력 확인.','documents','cream'],
  ['텀 손익 점검','수납·환불·비용 실적과 다음 텀 계획 비교.','finance','cream']]}
 };
-function routeKey(href){const u=new URL(href,location.origin);return u.searchParams.get('view')==='week'?'weekly':u.searchParams.get('page')||u.pathname.split('/').filter(Boolean).pop()||''}
+function routeKey(href){const u=new URL(href,location.origin);return u.searchParams.get('view')==='week'?'weekly':u.searchParams.get('view')==='enrolled'?'enrolled':u.searchParams.get('page')||u.pathname.split('/').filter(Boolean).pop()||''}
 function mountRoutine(root,links,navigate){
  if(!root||root.querySelector('.bw61-routine')||!Array.isArray(links))return;
  const allowed=new Map();for(const l of links){try{const u=new URL(l.href,location.origin);if(u.origin===location.origin&&u.pathname.startsWith('/staff/'))allowed.set(routeKey(l.href),l.href)}catch(_){}}

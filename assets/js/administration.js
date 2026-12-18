@@ -102,7 +102,9 @@
     $('bw23FirstTime').onclick=()=>bw23ShowEnrollment('setup');
     $('bw23Reset').onclick=()=>bw23ShowEnrollment('reset');
     $('passwordLoginForm').addEventListener('submit',async e=>{
-      e.preventDefault();const form=e.currentTarget;setBusy(form,true);
+      e.preventDefault();const form=e.currentTarget;
+      if($('passwordInput').disabled||state.user)return;
+      setBusy(form,true);
       $('loginFeedback').textContent='로그인 정보를 확인하고 있습니다…';
       try{
         const authStarted=performance.now();
@@ -169,10 +171,12 @@
       const link=e.target.closest?.('a[href]');
       if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||link.target||!canTrackStudents())return;
       const url=new URL(link.href,location.href);
-      if(url.origin!==location.origin||url.pathname!=='/staff/'||url.searchParams.get('page')!=='students'||url.searchParams.get('view')!=='week')return;
+      if(url.origin!==location.origin||url.pathname!=='/staff/'||url.searchParams.get('page')!=='students'||!['week','enrolled'].includes(url.searchParams.get('view')))return;
       e.preventDefault();
-      if(state.page==='students'&&$('pageBody').querySelector('[data-view="4"]'))$('pageBody').querySelector('[data-view="4"]').click();
-      else showPage('students',false,{view:4});
+      const view=url.searchParams.get('view')==='week'?4:2;
+      const tab=$('pageBody').querySelector('[data-view="'+view+'"]');
+      if(state.page==='students'&&tab)tab.click();
+      else showPage('students',false,{view});
     });
     window.addEventListener('popstate',()=>{
       if(!state.user||state.user.mustChange)return;
@@ -262,7 +266,7 @@
         return {title:window.BW57Workspace?.titles?.[key]||({consult:'상담·등록',class:'수업·출결',sensory:'오감놀이 준비',service:'수납·문서',admin:'운영 관리'})[key],
           items:items.length?items:pages.filter(id=>visible.some(x=>x[0]===id)).map(id=>({route:id,label:visible.find(m=>m[0]===id)[2]}))};
       }).filter(group=>group.items.length);
-      const task=x=>x.route==='weekly'?'<button class="btn btn-outline" data-student-view="4">주간 시간표</button>':
+      const task=x=>x.route==='enrolled'?'<button type="button" class="btn btn-outline" data-student-view="2">정규생 DB</button>':x.route==='weekly'?'<button class="btn btn-outline" data-student-view="4">주간 시간표</button>':
         BW24_CAPS[x.route]?'<button type="button" data-goto="'+h(x.route)+'" '+(x.route==='themes'?'title="월간 수업안 및 수업안 파일 관리"':'')+' class="btn btn-outline">'+h(x.label)+'</button>':
         '<a class="btn btn-outline" href="'+h(x.href)+'">'+h(x.label)+'</a>';
       const date=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'long'}).format(new Date());
@@ -273,12 +277,12 @@
         <section class="bw52-home-hero bw65-start"><div class="bw52-home-copy"><span class="bw52-home-kicker">BRIDGE WONDER</span><h2>${h(date)}</h2></div>
           <div class="bw53-home-pills bw65-links" role="group" aria-label="필요한 업무부터 편하게 시작하세요">
           ${canTrackStudents()?'<button type="button" data-student-view="4" class="btn btn-primary">주간 시간표</button>':''}
-          ${['inquiries','students','attendance'].filter(x=>bw24Can(x)).map(key=>task({route:key,label:MENU.find(m=>m[0]===key)[2]})).join('')}
+          ${['students','enrolled','inquiries','attendance'].filter(x=>x==='enrolled'?canTrackStudents():bw24Can(x)).map(key=>task({route:key,label:links.find(x=>x.route===key)?.label||MENU.find(m=>m[0]===key)?.[2]})).join('')}
           </div></section>
         <div class="bw65-dashboard"><h2>오늘의 운영 현황</h2><a href="/staff/workbench/">오늘의 업무 보기 ›</a></div>
         <div class="metric-grid">${metrics.map(([key,title],i)=>`<button type="button" class="metric" data-goto="${({classCount:'classes',newInquiries:'inquiries',pendingEnrollments:'registrations'})[key]}" ${bw24Can(({classCount:'classes',newInquiries:'inquiries',pendingEnrollments:'registrations'})[key])?'':'disabled'}><div class="metric-name">${h(title)}</div><div class="metric-value" id="bw271Metric_${key}" aria-live="polite">—</div></button>`).join('')}</div>
         <div class="bw65-state"><span id="bw271HomeStatus" role="status">현황을 불러오고 있습니다…</span><button type="button" id="bw271RefreshHome" class="btn btn-outline btn-small">새로고침</button></div>
-        ${canTrackStudents()?'<div class="bw65-more"><button data-student-view="3">체험 일정</button><button data-student-view="1">유입 현황</button><button data-student-view="2">수강생·반 배정</button>'+(state.user.role==='owner'?'<a href="/staff/integration/#traffic-days">방문 통계</a>':'')+'</div>':''}
+        ${canTrackStudents()?'<div class="bw65-more"><button data-student-view="3">체험 일정</button><button data-student-view="1">유입 현황</button>'+(state.user.role==='owner'?'<a href="/staff/integration/#traffic-days">방문 통계</a>':'')+'</div>':''}
         <div id="bw65Pending"></div>
         <div class="bw39-workstreams">${streams.map(g=>`<section class="bw39-workstream"><div class="bw39-stream-head"><h4>${h(g.title)}</h4></div><div class="cards-list">${g.items.map(task).join('')}</div></section>`).join('')}</div>
         <details class="bw31-guide"><summary>수업 운영 기준</summary><p>생후 7~48개월, 아이 최대 4명, 아이별 보호자 동반 50분 수업입니다. 정규 과정은 10주 320,000원입니다. 보호자는 수업 내내 아이와 함께 참여합니다. 아이만 맡기는 돌봄은 운영하지 않습니다.</p></details>`;
@@ -775,7 +779,20 @@
       bindHistory();await loadSources();
     }
 
-    (async()=>{try{state.token=sessionStorage.getItem('bw17_staff_session')||'';}catch(_){}if(state.token){try{state.user=await call('staffCurrentUser',state.token);await startApp();}catch(_){try{sessionStorage.removeItem('bw17_staff_session');}catch(e){}}}})();
+    (async()=>{
+      try{state.token=sessionStorage.getItem('bw17_staff_session')||''}catch(_){}
+      if(!state.token)return;
+      const form=$('passwordLoginForm');
+      setBusy(form,true);$('loginFeedback').textContent='이전 로그인 상태를 확인하고 있습니다…';
+      try{
+        state.user=await call('staffCurrentUser',state.token);
+        $('loginFeedback').textContent='';await startApp();
+      }catch(err){
+        state.user=null;state.token='';
+        try{sessionStorage.removeItem('bw17_staff_session')}catch(_){}
+        $('loginFeedback').textContent='이전 접속을 확인하지 못했습니다. 다시 로그인해 주세요.';
+      }finally{setBusy(form,false)}
+    })();
 /* V20: shared monthly theme, capacity/waitlist and teacher-managed makeup requests. */
 const bw20CanEdit=()=>['owner','director'].includes(state.user.role)&&bw24Can(state.page,'write');
 const bw20Fmt=x=>h(x===null||x===undefined?'—':String(x));
@@ -845,6 +862,9 @@ renderHome=function(){
   bw20PreviousRenderHome();
   if(state.page!=='home')return;
   const nav=state.navigationSeq,token=state.token,epoch=bw282HomeEpoch;
+  // Prioritize the first selected task over the secondary dashboard summary.
+  setTimeout(()=>{
+  if(state.page!=='home'||nav!==state.navigationSeq||token!==state.token||epoch!==bw282HomeEpoch)return;
   call('staff20ActionCenter',token).then(r=>{
     if(state.page!=='home'||nav!==state.navigationSeq||token!==state.token||epoch!==bw282HomeEpoch)return;
     const pending=(r.items||[]).filter(x=>bw24Can(x.page)&&Number(x.count)>0);if(!pending.length)return;
@@ -854,6 +874,7 @@ renderHome=function(){
     $('bw65Pending')?.replaceChildren(host);
     host.querySelectorAll('[data-bw20goto]').forEach(b=>b.onclick=()=>showPage(b.dataset.bw20goto));
   }).catch(()=>{/* Optional summary cannot block static work menu. */});
+  },1200);
 };
 
 const bw20OldRenderNav=renderNav;
@@ -921,7 +942,7 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
    });
    bw37AssetsPromise=Promise.all([
      include('link',base+'css/staff-academic-v37.css?v=39.0.0','bw37AcademicStyle'),
-     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64','bw37AcademicScript')
+     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64&crm=66','bw37AcademicScript')
    ]).then(()=>{
      if(!window.BW37Academic)throw Error('학생·테마 관리 화면을 초기화할 수 없습니다.');
      return window.BW37Academic;
@@ -945,7 +966,7 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
        if(nav!==state.navigationSeq||token!==state.token)return;
        state.studentTab=tabNames[index]||'';
        bw50SyncURL('students',true);
-       $('topTitle').textContent=index===4?'주간 시간표':'학생 관리';
+       $('topTitle').textContent=index===4?'주간 시간표':index===2?'정규생 DB':'학생 관리';
        window.BW33Enterprise?.sync();
      },
      isCurrent:()=>nav===state.navigationSeq&&token===state.token&&state.page==='students'

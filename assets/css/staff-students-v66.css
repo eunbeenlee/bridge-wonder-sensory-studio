@@ -1,0 +1,85 @@
+/* Staff only. The table is its own scroll region on narrow screens. */
+#workspace .bw63 .t63-filter{grid-template-columns:minmax(175px,2fr) repeat(5,minmax(106px,1fr)) auto}
+#workspace .bw63 #t63-main{max-width:100%;padding:16px}
+#workspace .bw63 .t66-sheet{overflow:auto;max-width:100%;max-height:64vh;isolation:isolate;border:1px solid #d2dfd5;border-radius:12px;overscroll-behavior-inline:contain}
+#workspace .bw63 .t66-sheet table{min-width:100%;width:max-content;border-spacing:0;border-collapse:separate;table-layout:auto;margin:0;font-size:13px;line-height:1.3}
+#workspace .t66-sheet :is(th,td){padding:6px 10px;max-width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;border-bottom:1px solid #e2e7dd;text-align:left;color:#213e35;vertical-align:middle;background:var(--row,#fffdf6);font-variant-numeric:tabular-nums}
+#workspace .t66-sheet tbody tr{cursor:pointer}
+#workspace .t66-sheet tbody tr:nth-child(even){--row:#faf7eb}
+#workspace .t66-sheet tbody tr.t66-wait{--row:#fbe2dd}
+#workspace .t66-sheet tbody tr:is(:hover,:focus-within){--row:#e8f3ea}
+#workspace .t66-sheet tr>:nth-child(2){position:sticky;left:0;z-index:1;box-shadow:2px 0 #cad8cf}
+#workspace .t66-sheet thead th{position:sticky;top:0;z-index:2;color:#fff;background:#315b4c!important;padding-block:12px;font-weight:650}
+#workspace .t66-sheet thead th:nth-child(2){z-index:3}
+#workspace .t66-sheet button[data-row]{font-weight:750;padding:6px 4px 6px 0;text-decoration:underline;text-underline-offset:3px;max-width:110px;text-overflow:ellipsis;overflow:hidden;vertical-align:middle}
+#workspace .bw63 .t66-enroll{padding:6px 9px;min-height:31px;font-size:12px;font-weight:700;color:#275441;background:#fff;border-radius:8px;border:1px solid #bbd3c7;margin-left:6px}
+#workspace .t66-sheet td.t63-warn{color:#a0321b;font-weight:700}
+#workspace .t66-chip{display:inline-block;padding:4px 9px;border-radius:7px;background:#e9ece9;min-width:70px;text-align:center}
+#workspace .t66-reserved{background:#d6e8fb;color:#1c466b;font-weight:700}
+#workspace .t66-done{background:#d2eada;color:#19482d;font-weight:700}
+#workspace .bw63 .t66-switch [data-layout],#workspace .bw63 .t66-blank{border-radius:9px;min-height:38px;padding:8px 12px;font-size:14px;font-weight:650}
+#workspace .bw63 .t66-switch [aria-pressed=true],#workspace .bw63 .t66-enroll:hover{background:#275641;color:white}
+#workspace .bw63 .t66-switch{gap:4px}
+#workspace .t66-switch select{margin:0 6px;font-size:14px}
+#workspace .bw63 .t63-row>.t63-actions{flex-wrap:nowrap}
+#workspace .bw63 .t63-row{grid-template-columns:1.1fr 1.15fr 1.15fr 1fr auto}
+#workspace .bw63 .t63-bottom [data-note]{max-width:100%;overflow-wrap:anywhere}
+#workspace .bw63 .t66-sync{display:flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer}
+#workspace .bw63 .t66-sync input{width:18px;min-height:18px;height:18px;accent-color:#245341}
+#workspace .bw63 :is(.bw37-editor,.bw37-inquiry-import,.bw37-student-list){margin:12px 0}
+#workspace .bw63 summary{cursor:pointer;font-weight:700}
+#workspace .bw63 .bw37-inquiry-import[open] summary{margin-bottom:14px}
+#workspace .bw63 .t66-ok{padding:14px;background:#e8f5eb;border-radius:12px;color:#214935;font-weight:700}
+#workspace .bw63 .bw37-assignment{overflow:visible}
+#workspace .bw63 #bw37StudentEditor{scroll-margin:110px}
+#workspace .bw63 #bw37StudentFeedback{width:100%;font-weight:650}
+#workspace .bw63 .bw37-editor button[type=submit]{background:#265a44;color:white}
+#workspace .bw63 [data-rows]>[data-more]{margin-top:12px}
+#workspace .bw63 .t63-editor [data-transfer]{color:#265a44;border-color:#85a99a}
+@media(max-width:1240px){
+ #workspace .bw63 .t63-filter{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #workspace .bw63 .t63-filter input{grid-column:span 2}
+}
+@media(max-width:960px){
+ #workspace .bw63 .t63-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #workspace .bw63 .t63-row>.t63-actions{grid-column:1/-1}
+ #workspace .bw63 .t63-row .t66-enroll{font-size:14px;min-height:42px;flex:1}
+ #workspace .bw63 .t63-row button[data-row]{flex:1}
+}
+#workspace .t63-filter [data-tune]{display:none}
+@media(max-width:760px){
+ #workspace .bw63 #t63-main{padding:12px}
+ #workspace .bw63 .t63-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #workspace .bw63 .t63-tabs{display:flex;flex-wrap:nowrap;overflow:auto;gap:5px;justify-content:space-between;padding-inline:2px}
+ #workspace .bw63 .t63-tabs button{font-size:clamp(12px,3.3vw,14px);padding-inline:2px;white-space:nowrap}
+ #workspace .bw63 .t66-switch{display:grid;grid-template-columns:auto auto 1fr;width:100%}
+ #workspace .bw63 .t66-switch select{margin:0;width:100%;min-height:41px}
+ #workspace .bw63 .t66-switch [data-xlsx]{grid-column:1/3}
+ #workspace .bw63 .t66-blank{text-align:center}
+ #workspace .bw63 .t66-sheet{max-height:60dvh}
+ #workspace .bw63 .t63-editor .t63-actions{gap:6px}
+ #workspace .bw63 .t63-editor .t63-actions button{padding-inline:10px;min-height:44px}
+ #workspace .bw63 .t66-sheet [data-row]{max-width:90px}
+ #workspace .bw63 .t66-sheet .t66-enroll{display:block;margin:3px 0}
+ #workspace .bw63 :is(.bw37-editor,.bw37-student-list,.bw37-actions){min-width:0;max-width:100%}
+ #workspace .bw63 .bw37-fields{grid-template-columns:minmax(0,1fr)}
+ #workspace .bw63 .bw37-editor-content{padding-inline:12px}
+ #workspace .bw63 .bw37-actions{gap:6px;flex-wrap:wrap}
+ #workspace .bw63 .bw37-actions select{max-width:100%}
+ #workspace .bw63 .bw37-actions button{flex:1;white-space:normal;min-height:44px}
+}
+
+@media(max-width:760px){
+ #workspace .bw63 .t63-filter [data-tune]{display:block;grid-column:4}
+ #workspace .bw63 .t63-filter{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #workspace .bw63 .t63-filter input{grid-column:span 3}
+ #workspace .bw63 .t63-filter :is(select,[data-clear]){grid-column:span 2}
+ #workspace .bw63 .t63-filter:not(.t66-open) :is(select,[data-clear]){display:none}
+ #workspace .bw63 .t63-cards{gap:5px;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:10px}
+ #workspace .bw63 .t63-cards button{grid-column:auto;min-height:66px;padding:8px 2px;border-radius:11px;text-align:center}
+ #workspace .bw63 .t63-cards button span{font-size:11px;letter-spacing:-.04em;word-break:keep-all}
+ #workspace .bw63 .t63-cards button strong{font-size:19px}
+ #workspace .bw63 .t63-head{margin:10px 0}
+ #workspace .t63-filter [data-tune]{padding:8px 2px}
+ #workspace .bw63 .t63-row{gap:10px}
+}
