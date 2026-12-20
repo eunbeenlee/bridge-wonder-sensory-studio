@@ -96,6 +96,7 @@
     feedback.replaceChildren();
     const heading=document.createElement('strong');heading.textContent=headline;
     const paragraph=document.createElement('div');paragraph.textContent=description;
+    if(state==='success') paragraph.style.whiteSpace='pre-line';
     feedback.append(heading,paragraph);
     if (state!=='pending' && (inFlight || state==='error')) feedback.scrollIntoView?.({block:'nearest'});
   }
@@ -116,8 +117,14 @@
   function verified(data){
     if(confirmed || !data || data.requestId!==activeId || data.state!=='saved' || !/^BW-[A-Z0-9]{12}$/.test(String(data.receipt||'')))return;
     confirmed=true;
+    // A status check after reloading has only a receipt ID, not the original form.
+    const method=new URLSearchParams(lastSubmission).get('contactMethod');
+    const reply=method==='문자'?'문자로':method==='전화'?'전화로':'선택하신 방법으로';
     lastSubmission='';
-    render('success','상담 신청이 접수되었습니다.', '접수번호 '+data.receipt+' · 담당자가 수업 횟수와 시간을 협의한 뒤 안내합니다. 신청만으로 수강이 확정되지는 않습니다.');
+    render('success','상담 신청이 접수되었습니다.',
+      '브릿지원더에 관심을 가져주셔서 감사합니다.\n'+
+      '원장이 아이의 월령과 문의 내용을 확인한 뒤, 아이에게 맞는 수업과 가능한 일정을 '+reply+' 직접 안내해 드립니다.\n'+
+      '수업 예약은 별도의 확정 안내를 받으시면 완료됩니다.\n\n접수번호 '+data.receipt);
     setBusy(false);
     recheck.hidden=true;
     form.dispatchEvent(new Event('bw-inquiry-confirmed'));
