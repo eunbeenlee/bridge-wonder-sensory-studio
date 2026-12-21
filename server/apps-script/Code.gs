@@ -32,7 +32,12 @@ function bw17Config_() {
   if(!/^[a-z0-9_\-]{20,100}$/i.test(id) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner)) throw Error('설정이 완료되지 않았습니다. 관리자가 스크립트 속성을 확인해야 합니다.');
   return {id:id,owner:owner,props:p};
 }
-function bw17Book_() {return SpreadsheetApp.openById(bw17Config_().id);}
+// Reuse the handle only during this Apps Script execution. Never cache student rows.
+let bw71BookRef_;
+function bw17Book_() {
+  if(!bw71BookRef_)bw71BookRef_=SpreadsheetApp.openById(bw17Config_().id);
+  return bw71BookRef_;
+}
 function bw17Tab_(name,headers,create) {
   const b=bw17Book_(); let s=b.getSheetByName(name);
   if(!s && create){s=b.insertSheet(name);s.getRange(1,1,1,headers.length).setValues([headers]);s.setFrozenRows(1);s.getRange(1,1,1,headers.length).setBackground('#40543a').setFontColor('#fff').setFontWeight('bold');}
@@ -79,7 +84,16 @@ function bw17RequireClass_(user,classId) {
   return code;
 }
 function bw17Headers_(s) {return s.getRange(1,1,1,s.getLastColumn()).getDisplayValues()[0];}
-function bw17Read_(s,max=220) {if(!s||s.getLastRow()<2)return {headers:[],rows:[]};const first=Math.max(2,s.getLastRow()-max+1);return {headers:bw17Headers_(s),rows:s.getRange(first,1,s.getLastRow()-first+1,s.getLastColumn()).getDisplayValues(),start:first};}
+function bw17Read_(s,max=220) {
+  const last=s?s.getLastRow():0;
+  if(last<2)return {headers:[],rows:[]};
+  const first=Math.max(2,last-max+1),width=s.getLastColumn();
+  if(first===2){
+    const [headers,...rows]=s.getRange(1,1,last,width).getDisplayValues();
+    return {headers,rows,start:first};
+  }
+  return {headers:s.getRange(1,1,1,width).getDisplayValues()[0],rows:s.getRange(first,1,last-first+1,width).getDisplayValues(),start:first};
+}
 function bw17Field_(headers,row,field) {const i=headers.indexOf(field);return i>=0?String(row[i]||''):'';}
 function bw17FindRow_(s,number,col=2) {if(!s||s.getLastRow()<2)return 0;const list=s.getRange(2,col,s.getLastRow()-1,1).getDisplayValues();for(let i=0;i<list.length;i++)if(String(list[i][0])===number)return i+2;return 0;}
 function bw17EscapedPhone_(phone) {return String(phone||'').replace(/\D/g,'').slice(0,12);}
@@ -229,7 +243,7 @@ function staffSaveClass(token,p) {
   }finally{lock.releaseLock();}
   PropertiesService.getScriptProperties().setProperty('BW24_CLASS_VER',String(Date.now()));return {ok:true};
 }
-function bw17Roster_(user) {
+function bw17Roster_(user,onlineOnly=false) {
   const book=bw17Book_(),s=book.getSheetByName(BW17.REGISTRATIONS),d=bw17Read_(s,3500);
   const arr=[];
   for(const r of d.rows){
@@ -239,6 +253,7 @@ function bw17Roster_(user) {
     if(!classId || (user.role==='teacher'&&!user.classes.includes(classId)))continue;
     arr.push({receipt:bw17Field_(d.headers,r,'접수번호'),child:bw17Field_(d.headers,r,'아동 이름'),birth:bw17Field_(d.headers,r,'아동 생년월'),classId:classId,course:bw17Field_(d.headers,r,'과정명'),guardian:(user.role==='teacher'&&!user.canContact)?'':bw17Field_(d.headers,r,'보호자 성함'),phone:(user.role==='teacher'&&!user.canContact)?'':bw17Field_(d.headers,r,'연락처')});
   }
+  if(onlineOnly)return arr;
   // Merge explicitly verified manual enrollments without changing signed contracts.
   const signed=new Set(arr.map(r=>r.receipt));
   const manual=bw37ManualRoster_(user);
@@ -248,11 +263,15 @@ function bw17Roster_(user) {
 function staffListRoster(token) {
   const u=bw24Authorized_(token,'roster','read',['owner','director','teacher']);const rows=bw17Roster_(u);bw17Audit_(u,'수강생 명단 조회','담당 반','성공',rows.length+'명');return rows;
 }
+function bw71AttendanceDate_(value){
+  const text=String(value||'');
+  return typeof bw67Day_==='function'?bw67Day_(text)||text:text;
+}
 function staffListAttendance(token,p) {
   const u=bw24Authorized_(token,'attendance','read',['owner','director','teacher']);const id=bw17RequireClass_(u,p?.classId),date=String(p?.date||'');if(!/^20\d{2}-\d{2}-\d{2}$/.test(date))throw Error('날짜를 선택해 주세요.');
   const students=bw17Roster_(u).filter(r=>r.classId===id);
   const s=bw17Tab_(BW17.ATTENDANCE,BW17.ATT_HEADERS,true),d=bw17Read_(s,3000);const index=new Map();
-  for(const r of d.rows){if(String(r[0])===date&&String(r[1])===id)index.set(String(r[2]),{status:r[4],note:r[5],updatedAt:r[7]});}
+  for(const r of d.rows){if(bw71AttendanceDate_(r[0])===date&&String(r[1])===id)index.set(String(r[2]),{status:r[4],note:r[5],updatedAt:r[7]});}
   bw17Audit_(u,'출결 목록 조회',id+'/'+date,'성공',students.length+'명');
   return students.map(x=>Object.assign({},x,index.get(x.receipt)||{status:'미확인',note:'',updatedAt:''}));
 }
@@ -261,7 +280,7 @@ function staffSaveAttendance(token,p) {
   if(!/^20\d{2}-\d{2}-\d{2}$/.test(date)||!['출석','결석','보강','미확인'].includes(status))throw Error('날짜나 출결 상태를 확인해 주세요.');
   const note=bw17Safe_(p?.note,140);const target=bw17Roster_(u).find(x=>x.classId===id&&x.receipt===receipt);if(!target)throw Error('해당 반의 확정 수강생이 아닙니다.');
   const s=bw17Tab_(BW17.ATTENDANCE,BW17.ATT_HEADERS,true),lock=LockService.getScriptLock();lock.waitLock(15000);
-  try{const d=bw17Read_(s,5000);let row=0;for(let i=0;i<d.rows.length;i++){const r=d.rows[i];if(String(r[0])===date&&String(r[1])===id&&String(r[2])===receipt){row=d.start+i;break;}}
+  try{const d=bw17Read_(s,5000);let row=0;for(let i=d.rows.length-1;i>=0;i--){const r=d.rows[i];if(bw71AttendanceDate_(r[0])===date&&String(r[1])===id&&String(r[2])===receipt){row=d.start+i;break;}}
     if(!row)row=s.getLastRow()+1;
     s.getRange(row,1,1,8).setValues([[date,id,receipt,bw17Safe_(target.child,100),status,note,u.email,new Date()]]);
     bw17Audit_(u,'출결 수정',receipt,'성공',date+' '+id+' '+status);

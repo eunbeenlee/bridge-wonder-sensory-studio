@@ -36,8 +36,8 @@ function bw37Sheet_(name,headers,create) {
   return sheet;
 }
 function bw37Rows_(sheet,max) {
-  if(!sheet||sheet.getLastRow()<2)return [];
-  const count=sheet.getLastRow()-1;
+  const count=sheet?sheet.getLastRow()-1:0;
+  if(count<1)return [];
   if(count>(max||5000))throw Error('관리 기록이 많아 전체 조회를 중단했습니다. 관리 담당자에게 문의해 주세요.');
   return sheet.getRange(2,1,count,sheet.getLastColumn()).getDisplayValues();
 }
@@ -182,7 +182,7 @@ function bw37ValidateStudent_(p){
 function staff37ListStudents(token){
   const user=bw24Authorized_(token,'students','read',['owner','director']);
   const manual=bw37ManualStudents_();
-  const online=bw17Roster_(user).filter(s=>!s.receipt.startsWith('BW-S-')).map(s=>({
+  const online=bw17Roster_(user,true).filter(s=>!s.receipt.startsWith('BW-S-')).map(s=>({
     id:s.receipt,child:s.child,birth:s.birth,guardian:s.guardian,
     phone:s.phone,classId:s.classId,course:s.course,
     status:'온라인 등록확정',source:'보호자 온라인 신청',editable:false

@@ -120,3 +120,46 @@ assert.equal(env.staff63StudentList('owner').records.at(-1).v[15],'시트에서 
 assert.throws(()=>env.staff63StudentSave('owner',after.records.at(-1)),/변경/);
 assert.deepEqual(lookups,Array(4).fill('운영_학생관리표'));
 console.log('PASS operations workbook routing, sheet readback and stale-write prevention after archiving the old tracker ID');
+
+// Typed columns reject attempts to set an individual cell's number format.
+// The table must keep its types and still round-trip phone numbers and times.
+const typedRows=[],typedCalls=[];
+const typedSheet={
+ getLastRow(){return 5+typedRows.length;},
+ getRange(start,col,len,width){
+   assert.equal(col,2);assert.equal(width,24);typedCalls.push(len);
+   const copy=()=>Array.from({length:len},(_,i)=>(typedRows[start-6+i]||full()).slice());
+   return {
+     canEdit:()=>true,getValues:copy,getDisplayValues:copy,
+     getNumberFormats:()=>[full().map((_,i)=>i===9?'hh:mm':'@')],
+     getFormulas:()=>Array.from({length:len},full),
+     getCell(){throw Error('typed columns disallow setNumberFormat');},
+     setValues([row]){
+       assert.equal(len,1);assert.equal(row[5],"'01000000001");
+       assert.equal(row[9],0.375);
+       typedRows[start-6]=row.map(x=>typeof x==='string'?x.replace(/^'/,''):x);
+     }
+   };
+ }
+};
+const testWrite=payload=>env.bw63Write_({sheet:typedSheet,sources:['당근'],last:typedSheet.getLastRow()},payload);
+const typedInput=v.slice();typedInput[5]='01000000001';typedInput[9]='09:00';
+const typedAdded=testWrite({row:0,v:typedInput}).records[0];
+assert.equal(typedAdded.v[5],typedInput[5]);assert.equal(typedAdded.v[9],'09:00');
+assert.equal(typedAdded.v[1],typedInput[1]);assert.equal(typedAdded.v[15],'=1+1');
+assert.equal(testWrite({...typedAdded,v:typedAdded.v.map((s,i)=>i===10?'참석':s)}).records[0].v[10],'참석');
+assert(Math.max(...typedCalls)<=2);
+assert.throws(()=>testWrite({...typedAdded,row:305}),/변경/);
+console.log('PASS typed Sheet writes preserve formats, times and leading zeros, and scan only the populated range plus a spare row');
+const source=read('Code');
+vm.runInContext(source.slice(source.indexOf('function bw71AttendanceDate_'),source.indexOf('function staffListAttendance(')),env);
+assert.equal(env.bw71AttendanceDate_('2027. 1. 2'),'2027-01-02');
+assert.equal(env.bw71AttendanceDate_('2027-01-02'),'2027-01-02');
+const batched={};
+vm.runInNewContext(source.slice(source.indexOf('function bw17Read_('),source.indexOf('function bw17Field_(')),batched);
+let readCalls=0;
+const mockSheet={getLastRow:()=>4,getLastColumn:()=>1,getRange:(row,col,len)=>({getDisplayValues:()=>{readCalls++;return [['header'],['1'],['2'],['3']].slice(row-1,row-1+len)}})};
+assert.equal(batched.bw17Read_(mockSheet).rows.length,3);assert.equal(readCalls,1);
+const limited=batched.bw17Read_(mockSheet,2);assert.equal(limited.start,3);
+assert.equal(limited.headers[0],'header');assert.equal(limited.rows[0][0],'2');
+console.log('PASS single range sheet reads, bounded history and Korean attendance dates');

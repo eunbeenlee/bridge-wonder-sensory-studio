@@ -221,7 +221,7 @@ function bw63Tracker_(create) {
     throw Error('학생 300명을 초과했습니다. 집계 범위를 먼저 확장하세요.');
   const summary=id?book.getSheetByName('유입 현황'):null;
   const list=summary?summary.getRange('B6:B22').getDisplayValues().map(r=>r[0].trim()):[];
-  return {sheet,sources:list.length===17&&list.every(Boolean)&&new Set(list).size===17?list:BW67_SOURCES_};
+  return {sheet,last,sources:list.length===17&&list.every(Boolean)&&new Set(list).size===17?list:BW67_SOURCES_};
 }
 function bw67Read_(range){
   // Read local wall times, including pre-1900 time-only cells, as displayed text.
@@ -257,7 +257,7 @@ function bw63Version_(row,values) {return bw17Hash_(JSON.stringify([row,values])
 function bw63Snapshot_(ctx) {
   const records=[],sources=ctx.sources;
   if(ctx.sheet){
-    const n=ctx.sheet.getLastRow?Math.min(300,Math.max(0,ctx.sheet.getLastRow()-5)):300;
+    const n=ctx.sheet.getLastRow?Math.min(300,Math.max(0,(ctx.last??ctx.sheet.getLastRow())-5)):300;
     if(n)bw67Read_(ctx.sheet.getRange(6,2,n,24)).forEach((raw,index)=>{
       if(!raw[0])return;
       const row=index+6,v=bw63Values_(raw);
@@ -317,7 +317,10 @@ function bw66Contacts_(p,old,studentId) {
 }
 function bw63Write_(ctx,p,studentId) {
   if(!p||!Number.isInteger(p.row)||(p.row!==0&&(p.row<6||p.row>305)))throw Error('학생 행을 확인하세요.');
-  const grid=ctx.sheet.getRange(6,2,300,24),values=bw67Read_(grid),formulas=grid.getFormulas();
+  // Scan every used row and one insertion slot. Preserve gaps, partial rows and formulas.
+  const n=Number.isInteger(ctx.last)?Math.min(300,Math.max(1,ctx.last-4)):300;
+  if(p.row&&p.row>n+5)throw Error('시트가 변경되었습니다. 새로고침 후 다시 수정하세요.');
+  const grid=ctx.sheet.getRange(6,2,n,24),values=bw67Read_(grid),formulas=p.row?null:grid.getFormulas();
   const i=p.row?p.row-6:values.findIndex((r,k)=>r.every(x=>x==='')&&!formulas[k].some(Boolean));
   if(i<0)throw Error('시트 300칸을 모두 사용했습니다. 집계 범위를 확장하세요.');
   const row=i+6,old=bw63Values_(values[i]);
@@ -334,25 +337,26 @@ function bw63Write_(ctx,p,studentId) {
     ((v[5]&&digits(String(r[5]))===digits(v[5]))||(v[1]&&bw63Values_(r)[1]===v[1])||
     (!v[5]&&!v[1]&&v[2]===bw63Values_(r)[2]&&v[4]===String(r[4]))))&&
     (!p.row||[0,1,2,4,5].some(n=>v[n]!==old[n])))throw Error('같은 학생의 기록이 있습니다. 기존 학생을 검색하세요.');
-  if(formulas[i].some(Boolean))throw Error('계산식이 있는 행은 보호됩니다. 시트에서 수식을 확인하세요.');
+  if(formulas&&formulas[i].some(Boolean))throw Error('계산식이 있는 행은 보호됩니다. 시트에서 수식을 확인하세요.');
   const range=ctx.sheet.getRange(row,2,1,24);
   if(!range.canEdit())throw Error('학생 관리 시트의 편집 권한이 필요합니다.');
-  const stored=range.getValues()[0];
+  // Google Sheets tables own their column formats. A per-cell format change
+  // fails on typed columns. Keep existing formats and validations untouched.
+  const stored=range.getValues()[0],formats=range.getNumberFormats?.()[0];
   const out=v.map((s,n)=>{
     if(s===old[n])return stored[n];
     if(!s)return '';
-    if(BW63_DATES_.includes(n))return Utilities.parseDate(s,'Asia/Seoul','yyyy-MM-dd');
-    if(n===9)return (Number(s.slice(0,2))*60+Number(s.slice(3)))/1440;
+    if(BW63_DATES_.includes(n))return formats?.[n]==='@'?s:Utilities.parseDate(s,'Asia/Seoul','yyyy-MM-dd');
+    if(n===9)return formats&&!/[hHsS]/.test(formats[n])?s:(Number(s.slice(0,2))*60+Number(s.slice(3)))/1440;
     return s;
   }).map(x=>typeof x==='string'&&/^[=+\-@']/.test(x)?"'"+x:x);
-  if(v[5]||old[5])range.getCell(1,6).setNumberFormat('@');
-  if(v[9]!==old[9])range.getCell(1,10).setNumberFormat('hh:mm');
-  for(const n of BW63_DATES_)if(v[n]!==old[n])range.getCell(1,n+1).setNumberFormat('yyyy-mm-dd');
-  if(JSON.stringify(bw63Values_(bw67Read_(range)[0]))!==JSON.stringify(old)||range.getFormulas()[0].some(Boolean))
+  if(/^0\d+$/.test(v[5]))out[5]="'"+v[5];
+  if(range.getFormulas()[0].some(Boolean))throw Error('계산식이 있는 행은 보호됩니다. 시트에서 수식을 확인하세요.');
+  if(JSON.stringify(bw63Values_(bw67Read_(range)[0]))!==JSON.stringify(old))
     throw Error('다른 곳에서 수정한 기록입니다. 새로고침 후 다시 확인하세요.');
   range.setValues([out]);
   SpreadsheetApp.flush();
-  const result=bw63Snapshot_(ctx),saved=result.records.find(x=>x.row===row);
+  const result=bw63Snapshot_({...ctx,last:Math.max(ctx.last||0,row)}),saved=result.records.find(x=>x.row===row);
   if(!saved||saved.v.concat(saved.contacts).some((s,n)=>s!==v[n]))throw Error('시트 반영값이 다릅니다. 다시 저장하기 전에 새로고침해 주세요.');
   return Object.assign(result,{savedRow:row});
 }
