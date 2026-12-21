@@ -114,21 +114,21 @@ async function openPage(url,role='owner',access={},backend=null) {
  try{
    const {click,$,w}=attendance;
    assert.equal($('.bw61-fields select').value,'BW-TEST');
-   await click('.bw61-actions button:first-child');
-   await click('.bw61-actions button:nth-child(2)');
+   await click('.bw61-register .bw61-actions button:first-child');
+   await click('.bw61-register .bw61-actions button:nth-child(2)');
    assert.equal(activeSaves,0);
-   await click('.bw61-actions button:last-child');
+   await click('.bw61-register .bw61-actions button:last-child');
    assert.equal(activeSaves,2);
-   assert($('.bw61-actions button:last-child').disabled);
+   assert($('.bw61-register .bw61-actions button:last-child').disabled);
    deferred.shift()();deferred.shift()(true);await tick();
    assert.equal(activeSaves,2);deferred.shift()();deferred.shift()();await tick();
    assert.equal(activeSaves,0);assert.equal(peakSaves,2);
    assert.match($('.bw61-feedback').textContent,/성공 3건.*실패 1건/);
    assert.deepEqual(savedReceipts,['QA-1','QA-2','QA-3','QA-4']);
-   await click('.bw61-actions button:last-child');
+   await click('.bw61-register .bw61-actions button:last-child');
    assert.deepEqual(savedReceipts,['QA-1','QA-2','QA-3','QA-4','QA-2']);
    deferred.shift()();await tick();
-   assert($('.bw61-actions button:last-child').disabled);
+   assert($('.bw61-register .bw61-actions button:last-child').disabled);
    assert.equal(w.document.querySelectorAll('.bw61-record[data-dirty=true]').length,0);
    attendance.verify('attendance');
    console.log('PASS attendance concurrency capped at two and only failed rows remain for explicit retry');
