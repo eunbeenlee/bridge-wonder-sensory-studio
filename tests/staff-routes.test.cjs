@@ -426,6 +426,48 @@ async function openPage(url,role='owner',access={},backend=null) {
    reauth.verify('reauthentication');
    console.log('PASS session warning, lock, failed password, draft recovery and token replacement');
  }finally{reauth.close()}
+ const draftWrites=[];
+ const formDraft=await openPage('?area=consult&page=students','owner',{},{
+   staff63StudentSave:(token,payload)=>{
+     draftWrites.push({token,payload});
+     return {records:[{...payload,rev:'after-renewal'}],sources,savedRow:payload.row,at:'2026-12-21'};
+   }
+ });
+ try{
+   const {w,$,click,requests}=formDraft;
+   await click('[data-row="6"]');
+   const fields={c15:'저장 전 메모',c9:'09:15',channel0:'fixture_carrot',channel1:'@fixture_social',
+     channel2:'https://example.invalid/draft',c13:'인스타그램 DM'};
+   const field=name=>$('dialog.t63-editor form [name="'+name+'"]');
+   for(const [name,value] of Object.entries(fields)){
+     const el=field(name);assert(el,name);assert(!el.disabled,name);
+     assert.notEqual(el.value,value,name);el.value=value;
+     el.dispatchEvent(new w.Event('input',{bubbles:true}));
+     el.dispatchEvent(new w.Event('change',{bubbles:true}));
+   }
+   const checkDraft=()=>{
+     assert($('dialog.t63-editor').open);
+     for(const [name,value] of Object.entries(fields))assert.equal(field(name).value,value,name);
+   };
+   checkDraft();expire(w,5);assert.equal($('#bw70Warn').hidden,false);
+   await click('#bw70Extend');assert($('#bw70Panel').open);
+   await click('#bw70Close');checkDraft();
+   expire(w);assert(w.BW70Session.locked());
+   assert(w.document.documentElement.classList.contains('bw70-locked'));
+   assert(!/fixture_social|저장 전 메모/.test(JSON.stringify(w.sessionStorage)));
+   await resume(formDraft);
+   assert(!w.BW70Session.locked());checkDraft();
+   assert(!requests.some(n=>/Save|Enroll/.test(n)));
+   await click('dialog.t63-editor button[type=submit]');
+   assert.equal(draftWrites.length,1);
+   const {token,payload}=draftWrites[0];
+   assert.equal(token,'renewed-1');assert.equal(payload.row,6);
+   assert.equal(payload.v[15],fields.c15);assert.equal(payload.v[9],fields.c9);
+   assert.equal(payload.v[13],fields.c13);
+   for(let i=0;i<3;i++)assert.equal(payload.contacts[i],fields['channel'+i]);
+   formDraft.verify('student editor after reauthentication');
+   console.log('PASS six student draft fields survive expiry and same-account reauthentication with one explicit save');
+ }finally{formDraft.close()}
  const history=[],expiry='접속 시간이 만료되었습니다. 다시 로그인해 주세요.';
  const interrupted=await openPage('?area=consult&page=students','owner',{},{
    staff63StudentList:token=>{
