@@ -961,7 +961,8 @@ renderHome=function(){
   // Prioritize the first selected task over the secondary dashboard summary.
   setTimeout(()=>{
   if(state.page!=='home'||nav!==state.navigationSeq||!state.user||epoch!==bw282HomeEpoch)return;
-  call('staff20ActionCenter',state.token).then(r=>{
+  const token=state.token;
+  call('staff20ActionCenter',token).then(r=>{
     if(state.page!=='home'||nav!==state.navigationSeq||!state.user||epoch!==bw282HomeEpoch)return;
     const pending=(r.items||[]).filter(x=>bw24Can(x.page)&&Number(x.count)>0);if(!pending.length)return;
     const host=document.createElement('section');host.className='panel';
