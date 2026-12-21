@@ -947,7 +947,9 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
  function bw37LoadAssets(){
    if(window.BW37Academic)return Promise.resolve(window.BW37Academic);
    if(bw37AssetsPromise)return bw37AssetsPromise;
-   const base='https://bridgewonder.bridgeacademy.co.kr/assets/';
+   // Resolve the register on the active Staff origin, including nested Pages deployments.
+   const base=/\/staff\/(?:[^/]+\.html)?$/.test(location.pathname)
+     ?new URL('../assets/',location.href).href:'https://bridgewonder.bridgeacademy.co.kr/assets/';
    const include=(tag,url,id)=>new Promise((resolve,reject)=>{
      const exists=document.getElementById(id);
      if(exists){if(exists.dataset.ready==='yes'){resolve();return;}exists.remove();}
@@ -960,7 +962,7 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
    });
    bw37AssetsPromise=Promise.all([
      include('link',base+'css/staff-academic-v37.css?v=39.0.0','bw37AcademicStyle'),
-     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64&crm=68','bw37AcademicScript')
+     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64&crm=69','bw37AcademicScript')
    ]).then(()=>{
      if(!window.BW37Academic)throw Error('학생·테마 관리 화면을 초기화할 수 없습니다.');
      return window.BW37Academic;

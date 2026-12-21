@@ -90,7 +90,7 @@
       body.innerHTML='<p class="t63-info" role="status">자료를 불러오는 중입니다.</p>';
       try {
         if(index===5){
-          // Registration uses the private student DB even if the separate tracker is unavailable.
+          // The student register remains usable while the intake tab is loading.
           if(!window.BW37Academic)await ctx.loadAcademic();
           if(!current(n))return;
           await window.BW37Academic.renderStudents(body,{...ctx,direct:true,contactsAPI,
@@ -109,19 +109,26 @@
         }
         if(index===2){
           const reuse=roster&&Date.now()-rosterAt<30000;
-          const [_,students,tracker]=await Promise.all([
+          // Fetch the class register and the intake tab independently. Don't hold the
+          // entire register behind a slow sheet or silently substitute another book.
+          const pending=!data&&!skipTracker&&ctx.loadAcademic&&ctx.edit?getData().then(fresh=>{
+            if(!current(n))return null;
+            if(!Array.isArray(fresh?.records)||fresh.contactFields?.join('|')!==channels.join('|'))return null;
+            data=fresh;
+            return fresh;
+          }).catch(e=>{
+            if(current(n)&&/로그인이 필요|시간이 만료|권한이 중지/.test(e.message))ctx.expired();
+            return null;
+          }):null;
+          const [_,students]=await Promise.all([
             window.BW37Academic?null:ctx.loadAcademic?.(),
             ctx.loadAcademic?(reuse?roster:ctx.call('staff37ListStudents',ctx.token)):null,
-            data||(skipTracker||!ctx.loadAcademic||!ctx.edit?null:getData().catch(e=>{
-              if(/로그인이 필요|시간이 만료|권한이 중지/.test(e.message))throw e;
-              return null;
-            }))
+            receipt?pending:null
           ]);
           if(!current(n))return;
           if(students&&!reuse){roster=students;rosterAt=Date.now()}
-          if(tracker)data=tracker;
           await window.BW37Academic.renderStudents(body,{...ctx,direct:false,roster,focusId,promote,prefillReceipt:receipt,fromTracker:prefill,
-            tracker:supportsContacts()?data:null,contactsAPI,changed:fresh=>{data=fresh;rosterAt=Date.now()},
+            tracker:supportsContacts()?data:null,pendingTable:data?null:pending,contactsAPI,changed:fresh=>{data=fresh;rosterAt=Date.now()},
             reload:()=>show(2,null,true),back:()=>show(0),isCurrent:()=>current(n)});
           if(!current(n))return;
           receipt='';
@@ -201,10 +208,10 @@
     function render(){
       const a=data.records,metrics=counts(a),today=date(),follow=a.filter(r=>due(r.v,today)).length;
       body.innerHTML='<div class="t63-head"><div><h2>'+({0:'학생 관리표',1:'유입경로별 현황',3:'날짜별 체험 일정'})[active]+'</h2><span class="t63-info">최근 조회 '+safe(data.at)+' 기준</span></div>'+
-        '<div class="t63-actions"><button type="button" class="t63-light" data-refresh>새로고침</button>'+
+        '<div class="t63-actions"><button type="button" class="t63-light" data-refresh>운영 시트 새로고침</button>'+
         (ctx.edit?'<button type="button" class="t63-add" data-new>＋ 학생 추가</button>':'')+'</div></div>'+
         '<div class="t63-cards">'+['전체 학생','예약 확정','체험 참석','정규 등록','오늘까지 연락'].map((s,i)=>'<button type="button" data-stat="'+i+'"><span>'+s+'</span><strong>'+(i===4?follow:metrics[i])+'<small>명</small></strong></button>').join('')+'</div><section class="t63-box" id="t63-main"></section>';
-      $('[data-refresh]').onclick=()=>{data=null;show(active)};
+      $('[data-refresh]').onclick=()=>show(active,null,true);
       if(ctx.edit)$('[data-new]').onclick=()=>editor();
       body.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>applyFilters([{}, {trial:'예약 확정'},{trial:'참석'},{reg:'등록'},{time:'연락 예정·지연'}][+b.dataset.stat]));
       if(active===1)summary();else if(active===3)schedule();else list();

@@ -207,6 +207,33 @@ async function openPage(url,role='owner',access={},backend=null) {
    quick.verify('regular direct registration');
    console.log('PASS immediate regular enrollment, class, guardian proof and linked channels without prior inquiry');
  }finally{quick.close()}
+ let releaseIntake;
+ const delayedIntake=new Promise(resolve=>{releaseIntake=resolve});
+ const intakeCase=await openPage('?area=consult&page=students&view=enrolled','owner',{},{
+   staff63StudentList:()=>delayedIntake
+ });
+ try{
+   const {click,w,$,requests}=intakeCase;
+   assert($('#bw37StudentRows'));assert.match($('#bw69Import').textContent,/불러오는 중/);
+   assert.equal(new URL($('#bw37AcademicScript').src).origin,w.location.origin);
+   const contacts=['가상 아이디','@intake','https://example.test','','','intake@example.test','',''];
+   const contactFields=['당근 ID','인스타그램 ID','웹사이트','네이버 ID','카카오톡 ID','이메일','홈페이지 접수번호','학생번호'];
+   releaseIntake({records:[{v:child,row:6,rev:'first',contacts}],sources,contactFields});
+   await tick();
+   assert.match($('#bw69Import').textContent,/불러오기 · 1명/);
+   await click('#bw69Import summary');
+   $('#bw69Search').value='@intake';$('#bw69Search').dispatchEvent(new w.Event('input'));
+   assert.equal($('#bw69Choice').value,'6');
+   await click('#bw69Fill');
+   assert.equal($('#bw37Child').value,child[0]);assert.equal($('#bw37Joined').value,child[2]);
+   assert.equal($('#bw37Email').value,contacts[5]);assert.equal($('#bw37Status').value,'임시등록');
+   assert($('#bw66Sync').checked);assert.equal($('[name=channel0]').value,contacts[0]);
+   assert(!requests.some(x=>/Save|Enroll/.test(x)));
+   assert(!w.location.href.includes('intake')&&!JSON.stringify(w.sessionStorage).includes('intake'));
+   w.confirm=()=>false;await click('#bw66Reload');assert.equal($('#bw37Child').value,child[0]);
+   intakeCase.verify('intake picker');
+   console.log('PASS local Staff assets, independent roster, intake lookup and preserved unsaved entries');
+ }finally{intakeCase.close()}
  const enroll=await openPage('');
  try{
    const {click,w,d,$,requests}=enroll;

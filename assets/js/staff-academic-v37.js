@@ -338,13 +338,13 @@
       '</tr></thead><tbody id="bw37StudentRows"></tbody></table></div></section>';
 
     const contacts=context.contactsAPI,actions=$('bw66Actions');
-    let tracker=context.tracker,selected=null;
+    let tracker=context.tracker,selected=null,waitingForTable=!!context.pendingTable;
     const byId=id=>id&&tracker?.records.find(r=>r.contacts[7]===id);
     function shortcut(id,label,on,primary=false){
       const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;
       b.className=primary?'t63-add':'t63-light';b.onclick=on;actions.append(b);
     }
-    if(context.reload)shortcut('bw66Reload','새로고침',context.reload);
+    if(context.reload)shortcut('bw66Reload','DB 새로고침',context.reload);
     if(context.back&&context.edit)shortcut('bw66Tracker','학생 관리표',context.back);
     if(context.edit&&context.contactsAPI)shortcut('bw66New','＋ 정규 등록',()=>{
       if(!canReplace())return;
@@ -366,7 +366,7 @@
       selected=r||null;
       const place=$('bw66ContactSlot');if(!place)return;
       if(!tracker){
-        place.textContent=context.contactsAPI?'학생 관리표에 연결되지 않았습니다. 이 화면에서는 정규생 DB만 저장합니다.':'';
+        place.textContent=waitingForTable?'학생 관리표를 불러오는 중입니다.':context.contactsAPI?'학생 관리표에 연결되지 않았습니다. 이 화면에서는 정규생 DB만 저장합니다.':'';
         return;
       }
       place.innerHTML='<label class="t66-sync"><input type="checkbox" id="bw66Sync" '+(r||!existing?'checked':'')+'>'+
@@ -428,6 +428,42 @@
     }
     const form=$('bw37StudentForm');
     let edited=false,saving=false;
+    function tablePicker(){
+      $('bw69Import')?.remove();
+      if(!context.edit||!contacts)return;
+      const picker=document.createElement('details');
+      picker.id='bw69Import';picker.className='panel bw37-inquiry-import';
+      const summary=document.createElement('summary');
+      picker.append(summary);host.prepend(picker);
+      if(!tracker){
+        summary.textContent=waitingForTable?'학생 관리표 불러오는 중…':'학생 관리표 연결 확인';
+        picker.insertAdjacentHTML('beforeend','<p class="bw37-help">'+(waitingForTable?
+          '먼저 정규생 DB에서 학생을 조회할 수 있습니다.':'정규생 DB만 열렸습니다. 관리표를 다시 불러오려면 DB 새로고침을 눌러 주세요.')+'</p>');
+        return;
+      }
+      summary.textContent='학생 관리표에서 불러오기 · '+tracker.records.length+'명';
+      picker.insertAdjacentHTML('beforeend',
+        '<p class="bw37-help">운영 시트의 상담·체험 학생을 선택하세요. 이미 연결된 학생은 기존 등록 정보가 열립니다. 저장 전에는 명단이 바뀌지 않습니다.</p>'+
+        '<div class="bw37-fields"><label>이름·연락처·채널 검색<input type="search" autocomplete="off" id="bw69Search" placeholder="이름 또는 전화번호 끝 네 자리"></label>'+
+        '<label>운영 시트에서 선택<select id="bw69Choice"></select></label>'+
+        '<div class="bw37-actions"><button type="button" class="t63-add" id="bw69Fill">학생 정보 불러오기</button></div></div>');
+      const find=$('bw69Search'),choice=$('bw69Choice'),fill=$('bw69Fill');
+      function filter(){
+        const q=norm(find.value);
+        const records=tracker.records.filter(r=>!q||[r.v[0],r.v[4],r.v[5],...r.contacts].some(x=>norm(x).includes(q)));
+        choice.innerHTML='<option value="">'+(records.length?records.length+'명 중 선택':'검색 결과 없음')+'</option>'+
+          opts(records.map(r=>({value:String(r.row),label:[r.v[0],digits(r.v[5]).slice(-4),r.v[7]||r.v[2],r.contacts[7]?'연결됨':'',r.row+'행'].filter(Boolean).join(' · ')})),'');
+        if(q&&records.length===1)choice.value=String(records[0].row);
+        fill.disabled=!choice.value;
+      }
+      find.oninput=filter;choice.onchange=()=>{fill.disabled=!choice.value};filter();
+      fill.onclick=()=>{
+        const row=tracker.records.find(r=>r.row===Number(choice.value));
+        if(!row||!canReplace())return;
+        picker.open=false;
+        openFromTable(row,false);
+      };
+    }
     if(context.contactsAPI){
       $('bw37Note').closest('label').insertAdjacentHTML('beforebegin','<div id="bw66ContactSlot"></div>');
       if(!context.inquiries||!inquiries.length)host.querySelector('.bw37-inquiry-import').hidden=true;
@@ -481,6 +517,10 @@
     $('bw37StudentForm').onsubmit=async e=>{
       e.preventDefault();
       if(saving)return;
+      if(waitingForTable){
+        $('bw37StudentFeedback').textContent='학생 관리표를 확인한 뒤 저장해 주세요. 입력한 내용은 유지됩니다.';
+        return;
+      }
       const payload=readStudent();
       const feedback=$('bw37StudentFeedback');
       if(payload.status==='재원'){
@@ -525,6 +565,7 @@
         if(ack.tracker){tracker=ack.tracker;context.changed?.(tracker)}
         const missed=track&&!ack.tracker;
         if(missed){tracker=null;context.changed?.(null)}
+        tablePicker();
         reset();
         for(const field of ['bw37StudentSearch','bw37StudentClass','bw37StudentState'])$(field).value='';
         list();
@@ -544,7 +585,15 @@
         if(/로그인이 필요|시간이 만료|권한이 중지/.test(message))context.expired?.();
       }finally{saving=false;enabled.forEach(el=>el.disabled=false);}
     };
-    reset();list();
+    reset();list();tablePicker();
+    if(waitingForTable)context.pendingTable.then(fresh=>{
+      if(!context.isCurrent())return;
+      waitingForTable=false;tracker=fresh;
+      const id=$('bw37StudentId').value;
+      connection(byId(id),!!id);tablePicker();list();
+      if($('bw37StudentFeedback').textContent.startsWith('학생 관리표를 확인한 뒤'))
+        $('bw37StudentFeedback').textContent=tracker?'관리표를 불러왔습니다. 확인 후 저장하세요.':'정규생 DB에만 저장할 수 있습니다.';
+    });
     if(context.contactsAPI)$('bw37StudentEditor').open=false;
     if(context.focusId){
       const found=manual.find(s=>s.id===context.focusId);
@@ -553,8 +602,7 @@
       else if(!online.some(s=>s.id===context.focusId))context.toast('학생번호로 조회되지 않았습니다. 명단을 새로고침해 주세요.',true);
       return;
     }
-    if(context.fromTracker){
-      const r=context.fromTracker;
+    function openFromTable(r,regularMode){
       const [child,birth,joined,,guardian,phone]=r.v;
       const id=r.contacts?.[7];
       const matches=manual.concat(online).filter(s=>id?s.id===id:
@@ -574,10 +622,12 @@
       }
       const ref=inquiries.find(i=>i.receipt===r.contacts?.[6]&&i.child===child&&digits(i.phone)===digits(phone));
       setStudent({child,birth,joined:joined||today(),guardian,phone,email:r.contacts?.[5]||'',inquiryReceipt:ref?.receipt||''},r);
-      regular();edited=true;
-      $('bw37StudentFeedback').textContent='관리표에서 가져왔습니다. 보호자 확인과 반 배정을 마친 뒤 저장하세요.';
-      return;
+      if(regularMode)regular();
+      edited=true;
+      $('bw37StudentFeedback').textContent=regularMode?'관리표에서 가져왔습니다. 보호자 확인과 반 배정을 마친 뒤 저장하세요.':
+        '관리표에서 불러왔습니다. 기본정보만 저장하거나 운영 상태에서 재원을 선택해 반을 배정하세요.';
     }
+    if(context.fromTracker)return openFromTable(context.fromTracker,true);
     if(context.prefillReceipt){
       const match=inquiries.find(x=>x.receipt===context.prefillReceipt);
       if(match){

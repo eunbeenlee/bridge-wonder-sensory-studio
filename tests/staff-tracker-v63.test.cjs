@@ -53,6 +53,7 @@ assert.throws(()=>write(changed),/변경/);
 assert.throws(()=>write({...newer,contacts:contacts.map((x,i)=>i===2?'javascript:void(0)':x)}),/웹사이트/);
 assert.throws(()=>write({...newer,contacts:contacts.map((x,i)=>i===7?'BW-S-123456ABCDEF':x)}),/학생번호/);
 assert.deepEqual([...write({row:newer.row,rev:newer.rev,v:newer.v}).records[0].contacts],contacts);
+const resolveTracker=env.bw63Tracker_;
 env.bw24Require_=()=>{};env.bw17Audit_=()=>{};env.bw63Tracker_=()=>ctx;
 env.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 env.bw37ValidateStudent_=p=>p;
@@ -90,3 +91,32 @@ assert.equal(live.summary.at(-1)[1],live.records.length);
 assert.equal(live.summary.at(-1)[2],4);
 assert.throws(()=>write({...held,v:held.v.map((v,i)=>i===5?'01012340000':v)}),/등록 정보/);
 console.log('PASS local date and time, independent table, derived totals and linked-profile protection');
+
+// An archived workbook reference must never route live reads or saves outside the
+// operations workbook. The same record must be visible after a native sheet edit.
+const header=vm.runInContext('BW63_FIELDS_.concat(BW66_CONTACTS_)',env);
+const privateSheet={
+  getLastRow:()=>30,getMaxRows:()=>1000,
+  getRange:(r,c,n,w)=>{
+    if(r===5){assert.deepEqual([c,n,w],[2,1,24]);return {getDisplayValues:()=>[header]}}
+    return ctx.sheet.getRange(r,c,n,w);
+  }
+};
+const lookups=[];
+env.bw17Book_=()=>({
+  getSheetByName:name=>{lookups.push(name);return name==='운영_학생관리표'?privateSheet:null},
+  getSpreadsheetTimeZone:()=>'Asia/Seoul',
+  insertSheet:()=>assert.fail('must not replace a populated operations tab')
+});
+env.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='ARCHIVED_STUDENT_TRACKER_ID'?'archived-book':null})};
+env.SpreadsheetApp.openById=()=>assert.fail('must not access an archived external workbook');
+env.bw63Tracker_=resolveTracker;
+const before=env.staff63StudentList('owner').records.at(-1);
+const change=before.v.slice();change[15]='운영 메모 변경';
+const after=env.staff63StudentSave('owner',{...before,v:change});
+assert.equal(after.records.at(-1).v[15],change[15]);
+rows[before.row-6][15]='시트에서 수정';
+assert.equal(env.staff63StudentList('owner').records.at(-1).v[15],'시트에서 수정');
+assert.throws(()=>env.staff63StudentSave('owner',after.records.at(-1)),/변경/);
+assert.deepEqual(lookups,Array(4).fill('운영_학생관리표'));
+console.log('PASS operations workbook routing, sheet readback and stale-write prevention after archiving the old tracker ID');
