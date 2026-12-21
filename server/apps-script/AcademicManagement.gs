@@ -159,9 +159,7 @@ function bw37ValidateStudent_(p){
   if(!['미정','주 1회','주 2회'].includes(weekly))throw Error('희망 수업횟수를 선택해 주세요.');
   if(classIds.length>2||new Set(classIds).size!==classIds.length)
     throw Error('수업반은 중복 없이 최대 두 개까지 배정할 수 있습니다.');
-  const classes=classIds.length?bw20ClassData_():[];
-  const selected=classIds.map(id=>classes.find(c=>c.id===id));
-  if(selected.some(c=>!c))throw Error('등록된 수업반을 선택해 주세요.');
+  classIds.forEach(bw20Class_);
   if(inquiryReceipt&&!/^BW-[A-Z0-9]{10,18}$/.test(inquiryReceipt))
     throw Error('상담 접수번호를 확인해 주세요.');
   if(joined>Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd').slice(0,4)+'-12-31')
@@ -175,7 +173,7 @@ function bw37ValidateStudent_(p){
   if(status==='재원'&&((weekly==='주 1회'&&classIds.length!==1)||
                          (weekly==='주 2회'&&classIds.length!==2)))
     throw Error('확정된 주간 수업횟수와 배정한 수업반 수가 다릅니다.');
-  if(status==='재원'&&classIds.length===2&&selected[0].day===selected[1].day)
+  if(status==='재원'&&classIds.length===2&&bw20Class_(classIds[0]).day===bw20Class_(classIds[1]).day)
     throw Error('주 2회 수업은 서로 다른 요일의 수업반을 선택해 주세요.');
   if(verifiedAt&&!evidence)throw Error('보호자 확인일을 기록하려면 증빙 참조를 입력해 주세요.');
   return {id,child,birth,guardian,relation,phone,email,classId:classIds[0]||'',
@@ -206,9 +204,7 @@ function staff37ListStudents(token){
 }
 function staff37SaveStudent(token,p){
   const user=bw24Authorized_(token,'students','write',['owner','director']);
-  return bw72SaveStudent_(user,bw37ValidateStudent_(p));
-}
-function bw72SaveStudent_(user,clean){
+  const clean=bw37ValidateStudent_(p);
   const sheet=bw37Sheet_(BW37.STUDENTS,BW37.STUDENT_HEADERS,true);
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   try{

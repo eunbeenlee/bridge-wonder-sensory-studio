@@ -25,14 +25,12 @@ function doGet(e) {
   return HtmlService.createHtmlOutputFromFile('Admin').setTitle('Bridge Wonder · 직원 관리').addMetaTag('viewport','width=device-width,initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 // --- Private server utilities. Keep trailing underscore: hidden from google.script.run ---
-let bw72ConfigRef_;
 function bw17Config_() {
-  if(bw72ConfigRef_)return bw72ConfigRef_;
   const p = PropertiesService.getScriptProperties();
   const id=String(p.getProperty('SPREADSHEET_ID')||'').trim();
   const owner=String(p.getProperty('OWNER_EMAIL')||'').trim().toLowerCase();
   if(!/^[a-z0-9_\-]{20,100}$/i.test(id) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner)) throw Error('설정이 완료되지 않았습니다. 관리자가 스크립트 속성을 확인해야 합니다.');
-  return bw72ConfigRef_={id:id,owner:owner,props:p};
+  return {id:id,owner:owner,props:p};
 }
 // Reuse the handle only during this Apps Script execution. Never cache student rows.
 let bw71BookRef_;
@@ -1234,7 +1232,7 @@ function bw23GetCred_(email){
 function bw23IssueSession_(user) {
   const token=Utilities.getUuid()+Utilities.getUuid()+Utilities.getUuid();
   const authState=bw30AccountState_(user.email);
-  CacheService.getScriptCache().put('session_'+bw17Hash_(token),bw30PackSession_(user.email,authState),BW17.SESSION_SECONDS);
+  CacheService.getScriptCache().put('session_'+bw17Hash_(token),bw30PackSession_(user.email),BW17.SESSION_SECONDS);
   bw17Audit_(user,'비밀번호 로그인','직원 포털','성공','개별 이메일 계정');
   return {ok:true,token:token,user:{email:user.email,name:user.name,role:user.role,canContact:user.canContact,mustChange:authState.mustChange,permissions:bw24Permissions_(user)},expiresInMinutes:60};
 }
@@ -1475,7 +1473,8 @@ function bw30ReviseAccount_(email,mustChange) {
   PropertiesService.getScriptProperties().setProperty(bw30AccountStateKey_(email),JSON.stringify(next));
   return next;
 }
-function bw30PackSession_(email,state=bw30AccountState_(email)) {
+function bw30PackSession_(email) {
+  const state=bw30AccountState_(email);
   return JSON.stringify({email:email,revision:state.revision});
 }
 function bw30SessionUser_(token,allowPasswordChange) {

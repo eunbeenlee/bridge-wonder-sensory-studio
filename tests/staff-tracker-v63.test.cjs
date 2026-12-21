@@ -59,20 +59,24 @@ env.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 env.bw37ValidateStudent_=p=>p;
 const profile={child:v[0],birth:v[1],guardian:'가상보호자',email:contacts[5],phone:v[5],classIds:['MON'],status:'재원'};
 let saves=0;
-let authorizations=0,validations=0;
-const authorize=env.bw24Authorized_;
-env.bw24Authorized_=(...args)=>{authorizations++;return authorize(...args)};
-env.bw37ValidateStudent_=p=>{validations++;return {...p,validated:true}};
-env.bw72SaveStudent_=(user,clean)=>{
- assert(user.canContact&&clean.validated);
- saves++;return {ok:true,id:'BW-S-123456ABCDEF',revision:saves};
-};
+env.staff37SaveStudent=()=>{saves++;return {ok:true,id:'BW-S-123456ABCDEF',revision:saves}};
 assert.throws(()=>env.staff66Enroll('read',profile,newer),/차단/);
 assert.throws(()=>env.staff66Enroll('masked',profile,newer),/권한/);
 assert.equal(saves,0);
-assert.equal(validations,0);authorizations=0;
+// Losing write access between the two writes must block the tracker update.
+const initialGuard=env.bw24Authorized_,saveProfile=env.staff37SaveStudent;
+let guardedWrites=0;
+env.bw24Authorized_=(...a)=>{
+  if(++guardedWrites===2)throw Error('권한이 변경되었습니다.');
+  return initialGuard(...a);
+};
+env.staff37SaveStudent=()=>({ok:true,id:'BW-S-123456ABCDEF',revision:1});
+const denied=env.staff66Enroll('owner',profile,newer);
+assert.equal(guardedWrites,2);assert.match(denied.trackerError,/권한/);
+assert.equal(denied.tracker,undefined);
+env.bw24Authorized_=initialGuard;env.staff37SaveStudent=saveProfile;
+console.log('PASS tracker independently checks permission after student save');
 const result=env.staff66Enroll('owner',profile,newer),linked=result.tracker.records[0];
-assert.equal(authorizations,1);assert.equal(validations,1);
 assert.equal(linked.contacts[7],result.id);assert.equal(linked.v[11],'등록');assert.equal(linked.v[14],'MON');assert.equal(linked.v[15],v[15]);
 const conflict=env.staff66Enroll('owner',{...profile,id:result.id,status:'휴원'},newer);
 assert.equal(conflict.ok,true);assert.match(conflict.trackerError,/변경/);assert.equal(saves,2);
