@@ -85,8 +85,8 @@ function bw37StudentObject_(r){
 function bw37ManualStudents_(){
   return bw37Rows_(bw37Sheet_(BW37.STUDENTS,BW37.STUDENT_HEADERS,false),5000).map(bw37StudentObject_);
 }
-function bw37SignedKeys_(){
-  const regs=bw17Read_(bw17Book_().getSheetByName(BW17.REGISTRATIONS),12000);
+function bw37SignedKeys_(regs){
+  if(!regs)regs=bw17Read_(bw17Book_().getSheetByName(BW17.REGISTRATIONS),12000);
   const keys=new Set();
   for(const r of regs.rows){
     if(bw17Field_(regs.headers,r,'운영자 최종 등록 상태')!=='등록확정')continue;
@@ -96,9 +96,9 @@ function bw37SignedKeys_(){
   }
   return keys;
 }
-function bw37ManualActive_(user,duplicates){
+function bw37ManualActive_(user,duplicates,manual){
   const signed=duplicates||bw37SignedKeys_();
-  const rows=bw37ManualStudents_().filter(s=>s.status==='재원'&&s.evidence&&s.verifiedAt&&s.birth&&s.classIds.length);
+  const rows=(manual||bw37ManualStudents_()).filter(s=>s.status==='재원'&&s.evidence&&s.verifiedAt&&s.birth&&s.classIds.length);
   return rows.filter(s=>(user.role!=='teacher'||s.classIds.some(id=>user.classes.includes(id))) &&
     !signed.has(bw37StudentKey_(s.child,s.birth,s.phone)));
 }
@@ -159,7 +159,9 @@ function bw37ValidateStudent_(p){
   if(!['미정','주 1회','주 2회'].includes(weekly))throw Error('희망 수업횟수를 선택해 주세요.');
   if(classIds.length>2||new Set(classIds).size!==classIds.length)
     throw Error('수업반은 중복 없이 최대 두 개까지 배정할 수 있습니다.');
-  classIds.forEach(bw20Class_);
+  const classes=classIds.length?bw20ClassData_():[];
+  const selected=classIds.map(id=>classes.find(c=>c.id===id));
+  if(selected.some(c=>!c))throw Error('등록된 수업반을 선택해 주세요.');
   if(inquiryReceipt&&!/^BW-[A-Z0-9]{10,18}$/.test(inquiryReceipt))
     throw Error('상담 접수번호를 확인해 주세요.');
   if(joined>Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd').slice(0,4)+'-12-31')
@@ -173,7 +175,7 @@ function bw37ValidateStudent_(p){
   if(status==='재원'&&((weekly==='주 1회'&&classIds.length!==1)||
                          (weekly==='주 2회'&&classIds.length!==2)))
     throw Error('확정된 주간 수업횟수와 배정한 수업반 수가 다릅니다.');
-  if(status==='재원'&&classIds.length===2&&bw20Class_(classIds[0]).day===bw20Class_(classIds[1]).day)
+  if(status==='재원'&&classIds.length===2&&selected[0].day===selected[1].day)
     throw Error('주 2회 수업은 서로 다른 요일의 수업반을 선택해 주세요.');
   if(verifiedAt&&!evidence)throw Error('보호자 확인일을 기록하려면 증빙 참조를 입력해 주세요.');
   return {id,child,birth,guardian,relation,phone,email,classId:classIds[0]||'',
@@ -204,7 +206,9 @@ function staff37ListStudents(token){
 }
 function staff37SaveStudent(token,p){
   const user=bw24Authorized_(token,'students','write',['owner','director']);
-  const clean=bw37ValidateStudent_(p);
+  return bw72SaveStudent_(user,bw37ValidateStudent_(p));
+}
+function bw72SaveStudent_(user,clean){
   const sheet=bw37Sheet_(BW37.STUDENTS,BW37.STUDENT_HEADERS,true);
   const lock=LockService.getScriptLock();lock.waitLock(15000);
   try{
@@ -216,7 +220,9 @@ function staff37SaveStudent(token,p){
     const key=bw37StudentKey_(clean.child,clean.birth,clean.phone);
     if(rows.some((r,i)=>i!==index&&bw37StudentKey_(r[1],r[2],r[5])===key))
       throw Error('같은 이름·생년월·연락처의 직접 등록 학생이 있습니다.');
-    if(bw37SignedKeys_().has(key)&&(!old||clean.status==='재원'))
+    // Share only this locked read with capacity validation. Never persist a roster in a cache.
+    const regs=bw17Read_(bw17Book_().getSheetByName(BW17.REGISTRATIONS),20000),signed=bw37SignedKeys_(regs);
+    if(signed.has(key)&&(!old||clean.status==='재원'))
       throw Error('이미 온라인 등록이 확정된 학생입니다. 온라인 명단을 확인하고 직접 등록 상태를 정리해 주세요.');
     if(clean.inquiryReceipt){
       const found=bw17Read_(bw17Book_().getSheetByName(BW17.INQUIRIES),15000);
@@ -228,7 +234,7 @@ function staff37SaveStudent(token,p){
         throw Error('이 상담 접수번호로 이미 학생 기본정보를 등록했습니다.');
     }
     if(clean.status==='재원'){
-      const counts=bw20Counts_().counts,caps=bw20Caps_();
+      const counts=bw20Counts_(regs,signed,rows.map(bw37StudentObject_)).counts,caps=bw20Caps_();
       for(const classId of clean.classIds){
         const cap=caps[classId]||0;
         if(cap<=0)throw Error('먼저 '+classId+' 반의 정원을 설정해 주세요.');

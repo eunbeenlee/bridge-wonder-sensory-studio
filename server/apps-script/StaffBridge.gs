@@ -364,6 +364,9 @@ function staff63StudentSave(token,p) {return bw66Save_(token,p);}
 function bw66Save_(token,p,studentId) {
   const user=bw63Access_(token,'write');
   bw24Require_(user,'students','read');
+  return bw72SaveTracker_(user,p,studentId);
+}
+function bw72SaveTracker_(user,p,studentId) {
   const lock=LockService.getScriptLock();
   lock.waitLock(12000);
   try {
@@ -388,8 +391,8 @@ function staff66Enroll(token,p,track) {
   v[11]=({재원:'등록',휴원:'보류',퇴원:'미등록',임시등록:'상담 중'})[a.status];
   v[14]=a.classIds.join(', ');
   track.v=v;track.contacts[5]=a.email;
-  const result=staff37SaveStudent(token,p);
-  try {result.tracker=bw66Save_(token,track,result.id);}
+  const result=bw72SaveStudent_(u,a);
+  try {result.tracker=bw72SaveTracker_(u,track,result.id);}
   catch(err){result.trackerError=String(err.message||'학생 관리표를 확인해 주세요.').slice(0,180);}
   return result;
 }

@@ -59,11 +59,20 @@ env.LockService={getScriptLock:()=>({waitLock(){},releaseLock(){}})};
 env.bw37ValidateStudent_=p=>p;
 const profile={child:v[0],birth:v[1],guardian:'가상보호자',email:contacts[5],phone:v[5],classIds:['MON'],status:'재원'};
 let saves=0;
-env.staff37SaveStudent=()=>{saves++;return {ok:true,id:'BW-S-123456ABCDEF',revision:saves}};
+let authorizations=0,validations=0;
+const authorize=env.bw24Authorized_;
+env.bw24Authorized_=(...args)=>{authorizations++;return authorize(...args)};
+env.bw37ValidateStudent_=p=>{validations++;return {...p,validated:true}};
+env.bw72SaveStudent_=(user,clean)=>{
+ assert(user.canContact&&clean.validated);
+ saves++;return {ok:true,id:'BW-S-123456ABCDEF',revision:saves};
+};
 assert.throws(()=>env.staff66Enroll('read',profile,newer),/차단/);
 assert.throws(()=>env.staff66Enroll('masked',profile,newer),/권한/);
 assert.equal(saves,0);
+assert.equal(validations,0);authorizations=0;
 const result=env.staff66Enroll('owner',profile,newer),linked=result.tracker.records[0];
+assert.equal(authorizations,1);assert.equal(validations,1);
 assert.equal(linked.contacts[7],result.id);assert.equal(linked.v[11],'등록');assert.equal(linked.v[14],'MON');assert.equal(linked.v[15],v[15]);
 const conflict=env.staff66Enroll('owner',{...profile,id:result.id,status:'휴원'},newer);
 assert.equal(conflict.ok,true);assert.match(conflict.trackerError,/변경/);assert.equal(saves,2);
@@ -163,3 +172,33 @@ assert.equal(batched.bw17Read_(mockSheet).rows.length,3);assert.equal(readCalls,
 const limited=batched.bw17Read_(mockSheet,2);assert.equal(limited.start,3);
 assert.equal(limited.headers[0],'header');assert.equal(limited.rows[0][0],'2');
 console.log('PASS single range sheet reads, bounded history and Korean attendance dates');
+
+// Execute the production home methods, including their role gates and cache separation.
+const cache=new Map(),fetched=[],book={getSheetByName:s=>s};
+const dashboard={
+ BW17:{CLASSES:'classes',INQUIRIES:'contacts',REGISTRATIONS:'signed'},BW18:{TASKS:'tasks'},
+ CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v)})},
+ Utilities:{formatDate:()=> '2026-12-22'},
+ bw24Authorized_:(token,module,mode)=>{
+   assert.equal(module,'home');assert.equal(mode,'read');
+   return {role:token,classes:[],email:'example@example.invalid'};
+ },bw24Can_:(u,page)=>page!=='waitlist',bw24Permissions_:()=>({}),bw17Hash_:s=>s,
+ bw17Book_:()=>book,bw20Tab_:s=>s,bw17Now_:()=>'',bw17Audit_:()=>{},
+ bw17Read_:(name,max)=>{
+   fetched.push(name);
+   const row=Array(9).fill('');row[8]='신규';
+   return {headers:[],rows:name==='contacts'?Array(203).fill(row).slice(-max):[]};
+ }
+};
+vm.runInNewContext(source.slice(source.indexOf('function staffDashboard('),source.indexOf('function staffListInquiries('))+
+ source.slice(source.indexOf('function staff20ActionCenter('),source.indexOf('/** One-time setup for V20')),dashboard);
+const combined=dashboard.staffDashboard('owner',true);
+assert.equal(combined.newInquiries,200);assert.equal(combined.items.find(x=>x.page==='inquiries').count,203);
+assert(!combined.items.some(x=>x.page==='waitlist'));
+assert.equal(fetched.filter(x=>x==='contacts').length,1);
+assert(!dashboard.staffDashboard('owner').items);
+fetched.length=0;
+const teacherHome=dashboard.staffDashboard('teacher',true);
+assert.equal(teacherHome.newInquiries,null);assert(!fetched.includes('contacts'));
+assert.equal(teacherHome.items.length,1);assert.equal(teacherHome.items[0].page,'makeups');
+console.log('PASS bundled home reads inquiries once, preserves role restrictions and separates old clients');

@@ -86,6 +86,18 @@ async function openPage(url,role='owner',access={},backend=null) {
  return {w,d,$,verify,requests,click,close};
 }
 (async()=>{
+ const home=await openPage('','owner',{},{
+   staffDashboard:(_token,include)=>{assert.equal(include,true);return {
+     classCount:1,newInquiries:2,pendingEnrollments:0,
+     items:[{label:'상담 연락 확인',page:'inquiries',count:2}]};}
+ });
+ try{
+   home.verify('combined home');
+   assert(home.$('#bw65Pending [data-bw20goto="inquiries"]'));
+   assert.equal(home.requests.filter(x=>x==='staffDashboard').length,1);
+   assert(!home.requests.includes('staff20ActionCenter'));
+   console.log('PASS one request for home metrics and tasks');
+ }finally{home.close()}
  const app=await openPage(''),{w,d,$,verify,requests,click}=app;
  try{
    verify('home');assert(!$('#workspace').hidden);assert($('.bw52-home-hero'));

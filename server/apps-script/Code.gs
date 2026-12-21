@@ -25,12 +25,14 @@ function doGet(e) {
   return HtmlService.createHtmlOutputFromFile('Admin').setTitle('Bridge Wonder · 직원 관리').addMetaTag('viewport','width=device-width,initial-scale=1').setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 // --- Private server utilities. Keep trailing underscore: hidden from google.script.run ---
+let bw72ConfigRef_;
 function bw17Config_() {
+  if(bw72ConfigRef_)return bw72ConfigRef_;
   const p = PropertiesService.getScriptProperties();
   const id=String(p.getProperty('SPREADSHEET_ID')||'').trim();
   const owner=String(p.getProperty('OWNER_EMAIL')||'').trim().toLowerCase();
   if(!/^[a-z0-9_\-]{20,100}$/i.test(id) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner)) throw Error('설정이 완료되지 않았습니다. 관리자가 스크립트 속성을 확인해야 합니다.');
-  return {id:id,owner:owner,props:p};
+  return bw72ConfigRef_={id:id,owner:owner,props:p};
 }
 // Reuse the handle only during this Apps Script execution. Never cache student rows.
 let bw71BookRef_;
@@ -170,19 +172,23 @@ function staffCurrentUser(token) {
   const user=bw30SessionUser_(token,true);return {email:user.email,name:user.name,role:user.role,classes:user.classes,canContact:user.canContact,mustChange:bw30AccountState_(user.email).mustChange,permissions:bw24Permissions_(user),expiresInMinutes:60};
 }
 function staffLogout(token){if(typeof token==='string'&&/^([a-f0-9-]{36}){3}$/.test(token))try{CacheService.getScriptCache().remove('session_'+bw17Hash_(token));}catch(_){ }return {ok:true};}
-function staffDashboard(token) {
+function staffDashboard(token,withTasks) {
   const u=bw24Authorized_(token,'home','read');
   const cache=CacheService.getScriptCache(),stamp=JSON.stringify(bw24Permissions_(u));
-  const key='bw24_dash_'+bw17Hash_(u.email+'|'+u.classes.join(',')+'|'+stamp).slice(0,40);
+  const key=(withTasks===true?'bw72_home_':'bw24_dash_')+bw17Hash_(u.email+'|'+u.role+'|'+u.classes.join(',')+'|'+stamp).slice(0,40);
   const hit=cache.get(key);if(hit){try{return JSON.parse(hit);}catch(_){cache.remove(key);}}
   const s=bw17Book_(),classes=s.getSheetByName(BW17.CLASSES),contacts=s.getSheetByName(BW17.INQUIRIES),regs=s.getSheetByName(BW17.REGISTRATIONS);
   const mine=u.role==='teacher';
   let classCount=0;if(classes){const data=bw17Read_(classes,200).rows;classCount=mine?data.filter(r=>u.classes.includes(String(r[0]).toUpperCase())).length:data.filter(r=>r[6]==='공개').length;}
   let latest=0,pending=0;
-  if(!mine){if(contacts){const d=bw17Read_(contacts,200);latest=d.rows.filter(r=>String(r[8])==='신규').length;}
+  const recent=!mine&&contacts?bw17Read_(contacts,withTasks===true?1200:200).rows:[];
+  if(!mine){latest=recent.slice(-200).filter(r=>String(r[8])==='신규').length;
    if(u.role!=='frontdesk'&&regs){const d=bw17Read_(regs,250);const ix=d.headers.indexOf('운영자 최종 등록 상태');pending=d.rows.filter(r=>ix>=0&&String(r[ix])!=='등록확정').length;}}
   bw17Audit_(u,'대시보드 조회','통계','성공','개별 개인정보 제외');
   const result={newInquiries:(mine||!bw24Can_(u,'inquiries','read'))?null:latest,pendingEnrollments:(mine||u.role==='frontdesk'||!bw24Can_(u,'registrations','read'))?null:pending,classCount:classCount,role:u.role, updatedAt:bw17Now_()};
+  if(withTasks===true){
+    try{result.items=bw72Tasks_(u,recent).items;}catch(_){return result;}
+  }
   cache.put(key,JSON.stringify(result),12);return result;
 }
 function staffListInquiries(token) {
@@ -244,9 +250,9 @@ function staffSaveClass(token,p) {
   PropertiesService.getScriptProperties().setProperty('BW24_CLASS_VER',String(Date.now()));return {ok:true};
 }
 function bw17Roster_(user,onlineOnly=false) {
-  const book=bw17Book_(),s=book.getSheetByName(BW17.REGISTRATIONS),d=bw17Read_(s,3500);
+  const book=bw17Book_(),s=book.getSheetByName(BW17.REGISTRATIONS),d=bw17Read_(s,onlineOnly?3500:12000);
   const arr=[];
-  for(const r of d.rows){
+  for(const r of d.rows.slice(-3500)){
     const state=bw17Field_(d.headers,r,'운영자 최종 등록 상태'),ledger=bw17Field_(d.headers,r,'수강생 대장 반영');
     if(state!=='등록확정'||ledger!=='반영완료')continue;
     const raw=bw17Field_(d.headers,r,'등록코드'),classId=raw.startsWith('공통등록:')?raw.slice(5).toUpperCase():'';
@@ -256,7 +262,7 @@ function bw17Roster_(user,onlineOnly=false) {
   if(onlineOnly)return arr;
   // Merge explicitly verified manual enrollments without changing signed contracts.
   const signed=new Set(arr.map(r=>r.receipt));
-  const manual=bw37ManualRoster_(user);
+  const manual=bw37ManualRoster_(user,bw37SignedKeys_(d));
   for(const student of manual)if(!signed.has(student.receipt))arr.push(student);
   return arr;
 }
@@ -911,14 +917,14 @@ function bw20Tab_(key,create){
 function bw20Date_(v,allowBlank){return bw18Date_(v,allowBlank===true);}
 function bw20ClassData_(){const d=bw17Read_(bw17Book_().getSheetByName(BW17.CLASSES),1500);return d.rows.map(r=>({id:String(r[0]||'').trim().toUpperCase(),starts:String(r[2]||'').slice(0,10),day:String(r[3]||''),time:String(r[4]||''),publicStatus:String(r[6]||''),review:String(r[7]||'')})).filter(x=>x.id);}
 function bw20Class_(id){const code=String(id||'').trim().toUpperCase(),c=bw20ClassData_().find(x=>x.id===code);if(!c)throw Error('등록된 수업반을 선택해 주세요.');return c;}
-function bw20Counts_(){
-  const d=bw17Read_(bw17Book_().getSheetByName(BW17.REGISTRATIONS),20000),counts={};let legacy=0;
+function bw20Counts_(regs,signed,manual){
+  const d=regs||bw17Read_(bw17Book_().getSheetByName(BW17.REGISTRATIONS),20000),counts={};let legacy=0;
   for(const r of d.rows){if(bw17Field_(d.headers,r,'운영자 최종 등록 상태')!=='등록확정')continue;
     const code=bw17Field_(d.headers,r,'등록코드');if(!code.startsWith('공통등록:')){legacy++;continue;}
     const id=code.slice('공통등록:'.length).toUpperCase();counts[id]=(counts[id]||0)+1;
   }
   // Direct registrations count toward real class capacity only after verified activation.
-  for(const student of bw37ManualActive_({role:'owner',classes:[],canContact:true})){
+  for(const student of bw37ManualActive_({role:'owner',classes:[],canContact:true},signed||bw37SignedKeys_(d),manual)){
     for(const id of student.classIds)counts[id]=(counts[id]||0)+1;
   }
   return {counts:counts,legacy:legacy};
@@ -1023,9 +1029,12 @@ function staff20SaveTheme(token,p){const u=bw24Authorized_(token,'themes','write
    bw17Audit_(u,'월간 공통주제 저장',month,'성공',status);return {ok:true};
  }finally{lock.releaseLock();}}
 function staff20ActionCenter(token){
- const u=bw24Authorized_(token,'home','read'),items=[];
+ return bw72Tasks_(bw24Authorized_(token,'home','read'));
+}
+function bw72Tasks_(u,recent){
+ const items=[];
  if(u.role!=='teacher'){
-  const inquiry=bw17Read_(bw17Book_().getSheetByName(BW17.INQUIRIES),1200).rows.filter(r=>['신규','연락중'].includes(String(r[8]))).length;
+  const inquiry=(recent||bw17Read_(bw17Book_().getSheetByName(BW17.INQUIRIES),1200).rows).filter(r=>['신규','연락중'].includes(String(r[8]))).length;
   items.push({label:'상담 연락 확인',count:inquiry,page:'inquiries'});
   const waits=bw17Read_(bw20Tab_('WAIT',false),1200).rows.filter(r=>['대기','연락중'].includes(String(r[5]))).length;
   items.push({label:'대기자 안내 확인',count:waits,page:'waitlist'});
@@ -1225,7 +1234,7 @@ function bw23GetCred_(email){
 function bw23IssueSession_(user) {
   const token=Utilities.getUuid()+Utilities.getUuid()+Utilities.getUuid();
   const authState=bw30AccountState_(user.email);
-  CacheService.getScriptCache().put('session_'+bw17Hash_(token),bw30PackSession_(user.email),BW17.SESSION_SECONDS);
+  CacheService.getScriptCache().put('session_'+bw17Hash_(token),bw30PackSession_(user.email,authState),BW17.SESSION_SECONDS);
   bw17Audit_(user,'비밀번호 로그인','직원 포털','성공','개별 이메일 계정');
   return {ok:true,token:token,user:{email:user.email,name:user.name,role:user.role,canContact:user.canContact,mustChange:authState.mustChange,permissions:bw24Permissions_(user)},expiresInMinutes:60};
 }
@@ -1466,8 +1475,7 @@ function bw30ReviseAccount_(email,mustChange) {
   PropertiesService.getScriptProperties().setProperty(bw30AccountStateKey_(email),JSON.stringify(next));
   return next;
 }
-function bw30PackSession_(email) {
-  const state=bw30AccountState_(email);
+function bw30PackSession_(email,state=bw30AccountState_(email)) {
   return JSON.stringify({email:email,revision:state.revision});
 }
 function bw30SessionUser_(token,allowPasswordChange) {

@@ -55,6 +55,7 @@
     const toast=(message,error=false)=>{if(message==='BW24_STALE_VIEW')return;const el=$('toast');el.textContent=message;el.style.background=error?'#92513e':'#354f33';el.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.style.display='none',3900);};
     // V25.1: requests are optimized in the separate GitHub acceleration module.
     const bw24Timings=[];
+    let lastSignIn=null;
     const bw25Accel=window.BW25Acceleration?.create({
       concurrency:4,readTimeoutMs:30000,writeTimeoutMs:45000,
       invoke:(name,args)=>new Promise((resolve,reject)=>{try{
@@ -153,6 +154,7 @@
         state.token=r.token;state.user=r.user;
         $('passwordInput').value='';
         try{sessionStorage.setItem('bw17_staff_session',state.token);}catch(_){}
+        lastSignIn={label:'로그인',ms:window.BW29LastLoginTiming.totalMs};
         loginNotice('');await startApp(r);
       }catch(err){
         loginError(err);
@@ -192,6 +194,7 @@
     $('backToEmail').addEventListener('click',()=>bw23ShowPassword(''));
     async function logout(message='로그아웃했습니다.',revoked=false){
       staffSession?.clear();
+      lastSignIn=null;bw24Timings.length=0;
       document.querySelectorAll('.bw30-shade').forEach(el=>el.remove());
       for(const id of ['passwordEmail','loginEmail','loginOtp','bw23NewPass','bw23ConfirmPass','bw33SearchInput']){
         if($(id))$(id).value='';
@@ -213,7 +216,8 @@
       if(!state.user||!ROLE_NAMES[state.user.role])return logout('로그인 정보를 다시 확인해 주세요.');
       staffSession?.start({
         user:state.user,token:state.token,fresh:!!login,minutes:login?.expiresInMinutes,
-        replace:(token,user)=>{
+        replace:(token,user,elapsed)=>{
+          if(Number.isFinite(elapsed))lastSignIn={label:'재로그인',ms:elapsed};
           state.token=token;state.user=user;bw25Accel?.setSession(token);
           $('staffName').textContent=user.name||'선생님';
         },
@@ -367,13 +371,15 @@
       window.BW61Operations?.mountRoutine($('pageBody'),window.BW57Workspace?.links?.()||[],showPage);
       const routine=$('pageBody').querySelector('.bw61-routine');if(routine)$('pageBody').append(routine);
       // Private details stay on Google. Missing metrics remain unknown (—), never an invented zero.
-      call('staffDashboard',token).then(r=>{
+      call('staffDashboard',token,true).then(r=>{
         if(!isCurrent())return;
         for(const [key] of metrics){const el=$('bw271Metric_'+key);if(el)el.textContent=r[key]===null||r[key]===undefined?'—':String(r[key]);}
         const status=$('bw271HomeStatus');if(status)status.textContent='최근 조회: '+String(r.updatedAt||'방금');
+        bw72ShowTasks(r,nav,epoch);
       }).catch(e=>{
         if(!isCurrent()||e?.message==='BW24_STALE_VIEW')return;
         const status=$('bw271HomeStatus');if(status)status.textContent='현황을 불러오지 못했어요. 새로고침을 눌러 다시 확인해 주세요.';
+        if(!staffSession?.locked())bw72ShowTasks(null,nav,epoch);
       });
     }
     function bw37InquiryNote(raw){
@@ -672,9 +678,12 @@
       `<div class="warning">현재 접속 기록에는 IP 주소가 포함되지 않습니다. 개인정보 보호 점검 시 다른 보안 기록도 함께 확인해 주세요.</div>`;
       const last=bw24Timings.slice(-15),avg=last.length?Math.round(last.reduce((n,x)=>n+x.ms,0)/last.length):0;
       const perf=bw25Accel?.metrics();
-      $('pageBody').insertAdjacentHTML('beforeend',panel('화면 속도 확인','최근 업무 요청에 걸린 시간을 보여드립니다. 인터넷 연결과 시스템 상태에 따라 속도가 달라질 수 있습니다.',
+      const labels={staff23PasswordLogin:'로그인 요청',staffCurrentUser:'로그인 확인',staffDashboard:'업무 홈',staff20ActionCenter:'오늘 할 일',staff63StudentList:'학생 관리표 조회',staff63StudentSave:'학생 관리표 저장',staff66Enroll:'정규생과 관리표 함께 저장',staff37SaveStudent:'정규생 저장',staff37ListStudents:'정규생 DB 조회',staffListClasses:'수업반 조회',staff20Capacity:'반별 정원',staffListAttendance:'출결 명단 조회',staffSaveAttendance:'출결 저장',staffListAudit:'접속 기록 조회'};
+      const seconds=ms=>(ms/1000).toFixed(2)+'초';
+      $('pageBody').insertAdjacentHTML('beforeend',panel('화면 속도 확인','최근 요청을 보낸 뒤 응답을 받기까지 걸린 시간입니다. 로그인은 버튼을 누른 뒤 계정 확인이 끝날 때까지 별도로 측정합니다.',
+        (lastSignIn?'<p class="spaced"><strong>최근 '+lastSignIn.label+' '+seconds(lastSignIn.ms)+'</strong> · 화면에 표시할 자료를 불러오는 시간은 제외합니다.</p>':'')+
         `<div class="row"><span class="pill">최근 ${last.length}건</span><strong>평균 ${avg}ms</strong>${perf?`<span class="pill">중복 조회 ${perf.coalesced}건 방지</span><span class="pill">캐시 ${perf.cacheHits}건 사용</span><span class="pill">95% ${perf.p95Ms}ms</span>`:''}</div>`+
-        (last.length?'<div class="table-scroll spaced"><table class="data-table"><thead><tr><th>요청</th><th>소요시간</th></tr></thead><tbody>'+last.slice().reverse().map(x=>`<tr><td>${h(x.name)}</td><td>${h(x.ms)}ms</td></tr>`).join('')+'</tbody></table></div>':'<p class="help">메뉴를 이용하면 처리 시간이 이곳에 표시됩니다.</p>')));
+        (last.length?'<div class="table-scroll spaced"><table class="data-table"><thead><tr><th>요청</th><th>소요시간</th></tr></thead><tbody>'+last.slice().reverse().map(x=>`<tr><td title="${h(x.name)}">${h(labels[x.name]||x.name)}</td><td>${seconds(x.ms)} <small>(${h(x.ms)}ms)</small></td></tr>`).join('')+'</tbody></table></div>':'<p class="help">메뉴를 이용하면 처리 시간이 이곳에 표시됩니다.</p>')));
       $('backupNow').onclick=async()=>{if(!confirm('현재 스프레드시트의 비공개 사본을 만들까요?'))return;const b=$('backupNow');b.disabled=true;try{const r=await call('staffBackupNow',state.token);toast('백업 완료: '+r.filename);}catch(e){toast(e.message,true);}finally{b.disabled=false;}};
     }
     // V18 operating modules. All API endpoints enforce role permissions again on the server.
@@ -953,16 +962,10 @@ async function renderThemes(){
     });
   }
 }
-const bw20PreviousRenderHome=renderHome;
-renderHome=function(){
-  bw20PreviousRenderHome();
-  if(state.page!=='home')return;
-  const nav=state.navigationSeq,epoch=bw282HomeEpoch;
-  // Prioritize the first selected task over the secondary dashboard summary.
-  setTimeout(()=>{
-  if(state.page!=='home'||nav!==state.navigationSeq||!state.user||epoch!==bw282HomeEpoch)return;
-  const token=state.token;
-  call('staff20ActionCenter',token).then(r=>{
+function bw72ShowTasks(summary,nav,epoch){
+  // Older deployments serve the summary separately. Never block the menu on it.
+  const tasks=Array.isArray(summary?.items)?Promise.resolve(summary):call('staff20ActionCenter',state.token);
+  tasks.then(r=>{
     if(state.page!=='home'||nav!==state.navigationSeq||!state.user||epoch!==bw282HomeEpoch)return;
     const pending=(r.items||[]).filter(x=>bw24Can(x.page)&&Number(x.count)>0);if(!pending.length)return;
     const host=document.createElement('section');host.className='panel';
@@ -971,8 +974,7 @@ renderHome=function(){
     $('bw65Pending')?.replaceChildren(host);
     host.querySelectorAll('[data-bw20goto]').forEach(b=>b.onclick=()=>showPage(b.dataset.bw20goto));
   }).catch(()=>{/* Optional summary cannot block static work menu. */});
-  },1200);
-};
+}
 
 const bw20OldRenderNav=renderNav;
 renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)return;const allowed=MENU.filter(m=>bw24Can(m[0]));const signature=allowed.map(m=>m[0]).join('|');if(el.dataset.bw282Menu!==signature){el.innerHTML=window.BW31UX?.groupedOptions(allowed)||allowed.map(m=>`<option value="${h(m[0])}">${h(m[2])}</option>`).join('');el.dataset.bw282Menu=signature;}el.value=state.page;el.onchange=()=>showPage(el.value);};

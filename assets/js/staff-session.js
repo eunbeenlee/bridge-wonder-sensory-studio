@@ -260,6 +260,7 @@
     if(!s||s.busy)return;
     const info=$('bw70Feedback'),input=$('bw70Password');
     if(s.writes){info.textContent='진행 중인 저장이 끝나면 다시 눌러 주세요.';return;}
+    const started=performance.now();
     const email=s.user.email,password=input.value;
     input.value='';reveal(false);
     busy(s,true);info.textContent='계정을 확인하고 있습니다.';
@@ -283,7 +284,7 @@
       }
       const old=s.token;
       s.token=issued;s.user=result.user;
-      s.replace(s.token,s.user);
+      s.replace(s.token,s.user,Math.max(0,Math.round(performance.now()-started)));
       try{sessionStorage.setItem(sessionKey,s.token);}catch(_){}
       issued='';
       s.until=deadline(true,result.expiresInMinutes);
