@@ -671,23 +671,61 @@
       };
     }
 
-    async function renderSecurity(){const audit=await call('staffListAudit',state.token);if(state.page!=='security')return;
+    function renderSecurity(){
+      const nav=state.navigationSeq;
+      if(!bw24Can('security')||state.page!=='security')return;
       $('pageBody').innerHTML=head('접속기록·백업','직원 계정과 개인정보 취급 이력을 정기적으로 확인하세요.')+
-      panel('수동 백업','현재 스프레드시트의 비공개 사본을 생성합니다. 서명 PDF 백업은 기존 등록 시스템에서 별도로 관리합니다.',`<div class="row"><button id="backupNow" class="btn btn-primary">스프레드시트 지금 백업</button><span class="help">독립 계정 백업은 별도로 운영해야 합니다.</span></div>`)+
-      panel('최근 접속·작업 이력','로그인은 계정으로 식별하며, 읽기·수정·권한 변경 등이 기록됩니다.',table(['시각','계정','업무','대상','결과'],audit.map(a=>`<tr><td>${h(a.at)}</td><td>${h(a.user)}</td><td>${h(a.action)}</td><td>${h(a.target)}</td><td>${tag(a.result)}</td></tr>`)))+
+      panel('수동 백업','현재 스프레드시트의 비공개 사본을 생성합니다. 서명 PDF 백업은 기존 등록 시스템에서 별도로 관리합니다.',`<div class="row"><button id="backupNow" disabled class="btn btn-primary">스프레드시트 지금 백업</button><span class="help">독립 계정 백업은 별도로 운영해야 합니다.</span></div>`)+
+      panel('최근 접속·작업 이력','로그인은 계정으로 식별하며, 읽기·수정·권한 변경 등이 기록됩니다.','<div class="row"><span id="bw74AuditStatus" role="status"></span><button id="bw74Read" class="btn btn-outline" type="button">기록 새로고침</button></div><div id="bw74Rows"></div>')+
+      '<div id="bw74Timing"></div>'+
       `<div class="warning">현재 접속 기록에는 IP 주소가 포함되지 않습니다. 개인정보 보호 점검 시 다른 보안 기록도 함께 확인해 주세요.</div>`;
-      const last=bw24Timings.slice(-15),avg=last.length?Math.round(last.reduce((n,x)=>n+x.ms,0)/last.length):0;
-      const perf=bw25Accel?.metrics();
-      const labels={staff23PasswordLogin:'로그인 요청',staffCurrentUser:'로그인 확인',staffDashboard:'업무 홈',staff20ActionCenter:'오늘 할 일',staff63StudentList:'학생 관리표 조회',staff63StudentSave:'학생 관리표 저장',staff66Enroll:'정규생과 관리표 함께 저장',staff37SaveStudent:'정규생 저장',staff37ListStudents:'정규생 DB 조회',staffListClasses:'수업반 조회',staff20Capacity:'반별 정원',staffListAttendance:'출결 명단 조회',staffSaveAttendance:'출결 저장',staffListAudit:'접속 기록 조회'};
-      const seconds=ms=>(ms/1000).toFixed(2)+'초';
-      const timing=window.BW27Bridge?.metrics?.()?.accessTiming;
-      const stage=timing?.method==='staffCurrentUser'?'기존 로그인 확인':'계정 확인';
-      $('pageBody').insertAdjacentHTML('beforeend',panel('화면 속도 확인','최근 요청을 보낸 뒤 응답을 받기까지 걸린 시간입니다. 로그인은 버튼을 누른 뒤 계정 확인이 끝날 때까지 별도로 측정합니다.',
-        (lastSignIn?'<p class="spaced"><strong>최근 '+lastSignIn.label+' '+seconds(lastSignIn.ms)+'</strong> · 화면에 표시할 자료를 불러오는 시간은 제외합니다.</p>':'')+
-        (timing?'<p id="bw73Speed">구글 연결 대기 '+seconds(timing.connectionMs)+' · '+stage+' 응답 '+seconds(timing.responseMs)+'</p>':'')+
-        `<div class="row"><span class="pill">최근 ${last.length}건</span><strong>평균 ${avg}ms</strong>${perf?`<span class="pill">중복 조회 ${perf.coalesced}건 방지</span><span class="pill">캐시 ${perf.cacheHits}건 사용</span><span class="pill">95% ${perf.p95Ms}ms</span>`:''}</div>`+
-        (last.length?'<div class="table-scroll spaced"><table class="data-table"><thead><tr><th>요청</th><th>소요시간</th></tr></thead><tbody>'+last.slice().reverse().map(x=>`<tr><td title="${h(x.name)}">${h(labels[x.name]||x.name)}</td><td>${seconds(x.ms)} <small>(${h(x.ms)}ms)</small></td></tr>`).join('')+'</tbody></table></div>':'<p class="help">메뉴를 이용하면 처리 시간이 이곳에 표시됩니다.</p>')));
-      $('backupNow').onclick=async()=>{if(!confirm('현재 스프레드시트의 비공개 사본을 만들까요?'))return;const b=$('backupNow');b.disabled=true;try{const r=await call('staffBackupNow',state.token);toast('백업 완료: '+r.filename);}catch(e){toast(e.message,true);}finally{b.disabled=false;}};
+      const auditHost=$('bw74Rows'),status=$('bw74AuditStatus'),refresh=$('bw74Read');
+      let generation=0;
+      const active=()=>nav===state.navigationSeq&&state.page==='security'&&!!state.user&&auditHost.isConnected;
+      function showTimings(){
+        const last=bw24Timings.slice(-15),avg=last.length?Math.round(last.reduce((n,x)=>n+x.ms,0)/last.length):0;
+        const perf=bw25Accel?.metrics();
+        const labels={staff23PasswordLogin:'로그인 요청',staffCurrentUser:'로그인 확인',staffDashboard:'업무 홈',staff20ActionCenter:'오늘 할 일',staff63StudentList:'학생 관리표 조회',staff63StudentSave:'학생 관리표 저장',staff66Enroll:'정규생과 관리표 함께 저장',staff37SaveStudent:'정규생 저장',staff37ListStudents:'정규생 DB 조회',staffListClasses:'수업반 조회',staff20Capacity:'반별 정원',staffListAttendance:'출결 명단 조회',staffSaveAttendance:'출결 저장',staffListAudit:'접속 기록 조회'};
+        const seconds=ms=>(ms/1000).toFixed(2)+'초';
+        const timing=window.BW27Bridge?.metrics?.()?.accessTiming;
+        const stage=timing?.method==='staffCurrentUser'?'기존 로그인 확인':'계정 확인';
+        $('bw74Timing').innerHTML=panel('화면 속도 확인','최근 요청을 보낸 뒤 응답을 받기까지 걸린 시간입니다. 로그인은 버튼을 누른 뒤 계정 확인이 끝날 때까지 별도로 측정합니다.',
+          (lastSignIn?'<p class="spaced"><strong>최근 '+lastSignIn.label+' '+seconds(lastSignIn.ms)+'</strong> · 화면에 표시할 자료를 불러오는 시간은 제외합니다.</p>':'')+
+          (timing?'<p id="bw73Speed">구글 연결 대기 '+seconds(timing.connectionMs)+' · '+stage+' 응답 '+seconds(timing.responseMs)+'</p>':'')+
+          `<div class="row"><span class="pill">최근 ${last.length}건</span><strong>평균 ${avg}ms</strong>${perf?`<span class="pill">중복 조회 ${perf.coalesced}건 방지</span><span class="pill">캐시 ${perf.cacheHits}건 사용</span><span class="pill">95% ${perf.p95Ms}ms</span>`:''}</div>`+
+          (last.length?'<div class="table-scroll spaced"><table class="data-table"><thead><tr><th>요청</th><th>소요시간</th></tr></thead><tbody>'+last.slice().reverse().map(x=>`<tr><td title="${h(x.name)}">${h(labels[x.name]||x.name)}</td><td>${seconds(x.ms)} <small>(${h(x.ms)}ms)</small></td></tr>`).join('')+'</tbody></table></div>':'<p class="help">메뉴를 이용하면 처리 시간이 이곳에 표시됩니다.</p>'));
+      }
+      async function readAudit(){
+        if(!active()||refresh.disabled)return;
+        const id=++generation;
+        refresh.disabled=true;
+        status.textContent='최근 기록을 불러오고 있습니다.';
+        const slow=setTimeout(()=>{
+          if(!active()||id!==generation)return;
+          status.textContent='응답이 늦어지고 있습니다. 기다리거나 기록만 다시 불러오세요.';
+          refresh.textContent='기록 다시 불러오기';refresh.disabled=false;
+        },8000);
+        try{
+          const audit=await call('staffListAudit',state.token);
+          if(!active()||id!==generation)return;
+          if(!Array.isArray(audit))throw Error('기록 형식을 확인해 주세요.');
+          auditHost.innerHTML=table(['시각','계정','업무','대상','결과'],audit.map(a=>`<tr><td>${h(a.at)}</td><td>${h(a.user)}</td><td>${h(a.action)}</td><td>${h(a.target)}</td><td>${tag(a.result)}</td></tr>`));
+          status.textContent='최근 기록 '+audit.length+'건';
+          refresh.textContent='기록 새로고침';
+          $('backupNow').disabled=!bw24Can('security','write')||!!$('backupNow').dataset.saving;
+        }catch(e){
+          if(!active()||id!==generation)return;
+          auditHost.replaceChildren();
+          status.textContent='기록을 불러오지 못했습니다. '+(e.message==='BW24_STALE_VIEW'?'다시 조회해 주세요.':e.message);
+          refresh.textContent='기록 다시 불러오기';
+          $('backupNow').disabled=true;
+        }finally{
+          clearTimeout(slow);
+          if(active()&&id===generation){refresh.disabled=false;showTimings()}
+        }
+      }
+      showTimings();refresh.onclick=readAudit;readAudit();
+      $('backupNow').onclick=async()=>{if(!confirm('현재 스프레드시트의 비공개 사본을 만들까요?'))return;const b=$('backupNow');b.disabled=true;b.dataset.saving='1';try{const r=await call('staffBackupNow',state.token);toast('백업 완료: '+r.filename);}catch(e){toast(e.message,true);}finally{delete b.dataset.saving;b.disabled=!bw24Can('security','write')||!auditHost.hasChildNodes();}};
     }
     // V18 operating modules. All API endpoints enforce role permissions again on the server.
     async function renderOperations(){

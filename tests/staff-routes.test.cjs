@@ -98,6 +98,24 @@ async function openPage(url,role='owner',access={},backend=null) {
    assert(!home.requests.includes('staff20ActionCenter'));
    console.log('PASS one request for home metrics and tasks');
  }finally{home.close()}
+ let failAudit,tries=0;
+ const stats=await openPage('?area=admin&page=security','owner',{},{
+   staffListAudit:()=>++tries===1?new Promise((_,reject)=>{failAudit=reject}):[{action:'테스트 조회',result:'성공'}]
+ });
+ try{
+   const {click,$}=stats;
+   assert.match($('#bw74Timing').textContent,/화면 속도 확인/);
+   assert($('#backupNow').disabled&&$('#bw74Read').disabled);
+   failAudit(Error('조회 지연'));await tick();
+   assert.match($('#bw74AuditStatus').textContent,/조회 지연/);
+   assert($('#backupNow').disabled);
+   await click('#bw74Read');
+   assert.match($('#bw74Rows').textContent,/테스트 조회/);
+   assert.equal(tries,2);assert(!$('#backupNow').disabled);
+   assert(!stats.requests.includes('staffBackupNow'));
+   stats.verify('timing and independent audit refresh');
+   console.log('PASS timing stays visible during audit delay and owner can retry only the read');
+ }finally{stats.close()}
  let activeSaves=0,peakSaves=0;
  const savedReceipts=[],deferred=[];
  const attendance=await openPage('?area=class&page=attendance','owner',{},{
