@@ -11,10 +11,10 @@ const child=['예시학생','2024-04-01','2026-12-14','당근','예시보호자'
 const lead={at:'2026. 12. 11',receipt:'SAMPLE01',displayName:'새학생',child:'새학생',guardian:'보호자',phone:'01011110000',phoneValid:true,months:12,type:'체험수업 상담',preferredTime:'상관없음',note:'[보호자:보호자][희망횟수:미정][유입경로:네이버 검색] 체험 문의',status:'신규',contactMethod:'문자'};
 const tick=async()=>{for(let i=0;i<3;i++)await new Promise(resolve=>setImmediate(resolve))};
 const pay=createHarness();initialize(pay);
-async function openPage(url,role='owner',access={}) {
+async function openPage(url,role='owner',access={},backend=null) {
  const vc=new VirtualConsole(),errors=[],requests=[];
  vc.on('jsdomError',e=>errors.push(e.message));
- const dom=new JSDOM(read('staff/'+url+'index.html'),{url:'https://example.test/staff/'+url,virtualConsole:vc,runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM(read('staff/'+url.split('?')[0]+'index.html'),{url:'https://example.test/staff/'+url,virtualConsole:vc,runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,d=w.document,$=s=>d.querySelector(s);
  const user={role,name:'테스트',email:'fixture@example.test',canContact:true,permissions:{},...access};
  for(const k of ['read','write'])user.permissions[k]=Object.fromEntries(Object.entries(caps).map(([p,v])=>[p,v[k].includes(role)]));
@@ -24,6 +24,7 @@ async function openPage(url,role='owner',access={}) {
  const tracked={v:[...child],row:6,rev:'version',contacts:['가상아이디','@sample','https://example.test','','','family@example.test','','']};
  const answer=(name,args)=>{
    requests.push(name);
+   if(backend?.[name])return backend[name](...args);
    switch(name){
     case 'bridgeHealth':return {version:'27.0.0',transport:'google-apps-script'};
     case 'staffCurrentUser':return user;
@@ -60,7 +61,7 @@ async function openPage(url,role='owner',access={}) {
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
  w.confirm=()=>true;
- w.fetch=async(_,o)=>{const {method,args}=JSON.parse(o.body);return {ok:true,text:async()=>JSON.stringify({ok:true,value:answer(method,args)})}};
+ w.fetch=async(_,o)=>{const {method,args}=JSON.parse(o.body);return {ok:true,text:async()=>JSON.stringify({ok:true,value:await answer(method,args)})}};
  const run=src=>{const file=new URL(src).pathname;assert.match(file,/^\/assets\/js\//);w.eval(read(file)+'\n//# sourceURL='+file)};
  const watcher=new w.MutationObserver(events=>{
    for(const e of events)for(const n of e.addedNodes)if(['SCRIPT','LINK'].includes(n.tagName)){
@@ -124,6 +125,56 @@ async function openPage(url,role='owner',access={}) {
    console.log('PASS inquiry handoff, original source preservation, unsaved edits, transfer without auto-enrollment');
    await click('#logoutBtn');assert($('#workspace').hidden);assert.equal($('#pageBody').textContent,'');
  }finally{app.close()}
+ const route='?area=consult&page=students&view=new';
+ const registered=[],savedId='BW-S-123456ABCDEF';
+ const db={
+   staff37ListStudents:()=>({manual:registered,online:[],classes:[{id:'BW-TUE',day:'화',time:'10:00'}],inquiries:[]}),
+   staff63StudentList:()=>{throw Error('학생 관리표 연결 실패')},
+   staff37SaveStudent:(_,p)=>{
+     assert.equal(p.inquiryReceipt,'');assert.equal(p.status,'임시등록');assert.equal(p.phone,'01000000001');
+     assert.deepEqual(p.classIds,[]);
+     registered.push({...p,id:savedId,revision:1,source:'직접 등록'});
+     return {ok:true,id:savedId,revision:1};
+   }
+ };
+ const directCase=await openPage('','owner',{},db);
+ try{
+   const {w,click,$,requests}=directCase;
+   assert($('[data-direct-link]'));
+   await click('[data-student-view="5"]');
+   assert.equal(new URL(w.location.href).searchParams.get('view'),'new');
+   assert($('#bw37StudentEditor').open);assert.match($('#t68Sync').textContent,/정규생 DB에만/);
+   $('#bw37Child').value='가상학생';$('#bw37Guardian').value='보호자';$('#bw37Phone').value='010';
+   const submit='#bw37StudentForm [type=submit]';
+   await click(submit);assert.match($('#bw37StudentFeedback').textContent,/휴대전화/);
+   $('#bw37Phone').value='010-0000-0001';
+   $(submit).click();$(submit).click();await tick();
+   assert.equal(registered.length,1);
+   assert.equal(requests.filter(k=>k==='staff37SaveStudent').length,1);
+   assert.equal(requests.filter(k=>k==='staff37ListStudents').length,2);
+   assert(!requests.includes('staff66Enroll'));
+   assert.match($('#t68Check').textContent,/다시 확인했습니다/);
+   await click('#t68Promote');assert.equal($('#bw37StudentId').value,savedId);
+   assert.equal($('#bw37Status').value,'재원');assert.equal($('#bw37Class1').value,'');
+   assert.equal(registered[0].status,'임시등록');
+   assert(!JSON.stringify(w.sessionStorage).includes('가상학생'));assert(!w.location.href.includes(savedId));
+   directCase.verify('direct student registration');
+ }finally{directCase.close()}
+ const restored=await openPage(route,'owner',{},db);
+ try{
+   const {click,$,requests}=restored;
+   assert($('#bw37StudentEditor').open);assert.equal($('#bw37Child').value,'');
+   $('#bw37Child').value='가상학생';$('#bw37Guardian').value='보호자';$('#bw37Phone').value='01000000001';
+   await click('#bw37StudentForm [type=submit]');assert(!requests.includes('staff37SaveStudent'));
+   await click('#bw37StudentFeedback button');
+   assert.equal($('#bw37StudentId').value,savedId);assert.equal($('#bw37Status').value,'임시등록');
+   await click('[data-bw37-promote]');assert.equal($('#bw37Status').value,'재원');
+   restored.verify('duplicate guard and transition');
+ }finally{restored.close()}
+ const immediate=await openPage(route,'director',{viewOnly:true});
+ try{assert(!immediate.$('[data-view="5"],[data-direct-link],#bw37StudentForm'));immediate.verify('read-only deep link')}
+ finally{immediate.close()}
+ console.log('PASS direct registration, DB readback, offline tracker, double click, duplicate and write permissions');
  const enroll=await openPage('');
  try{
    const {click,w,d,$,requests}=enroll;

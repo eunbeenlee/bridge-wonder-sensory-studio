@@ -1,0 +1,33 @@
+/* Direct enrollment keeps the staff palette and never hides the action behind horizontal scrolling. */
+#workspace .bw33-route[data-direct-link]{background:#e3f0e7;color:#21523d;font-weight:750}
+#workspace .bw63 .t63-tabs .t68-register,#workspace #pageBody [data-student-view="5"]{background:#25583f;color:white;border:0;border-radius:11px;min-height:44px;padding:10px 16px;font-size:15px;font-weight:700;margin:4px 0 8px}
+#workspace #pageBody .bw65-links [data-student-view="5"]{margin:0}
+#workspace .bw63 .t63-tabs .t68-register[aria-pressed=true],#workspace #pageBody [data-student-view="5"]:hover{background:#153f2f}
+#workspace #pageBody .t68-direct{width:min(100%,920px);margin:0 auto;word-break:keep-all;overflow-wrap:anywhere}
+#workspace #pageBody .t68-direct .bw37-editor-content{padding:clamp(14px,2vw,24px);border:0}
+#workspace #pageBody .t68-direct [hidden]{display:none!important}
+#workspace #pageBody .t68-mode{display:grid;grid-template-columns:1fr 1fr;padding:4px;gap:4px;border-radius:13px;background:#eaf0e8}
+#workspace #pageBody .t68-mode button{border:1px solid transparent;color:#3e5b49;background:none;min-height:44px;font-weight:700;border-radius:10px;padding:9px;cursor:pointer;line-height:1.4;font-size:15px}
+#workspace #pageBody .t68-mode button[aria-pressed=true]{color:#1c5036;background:white;border-color:#bdcfbd;box-shadow:0 1px 3px #33493714}
+#workspace #pageBody .t68-direct .bw37-help,#workspace #pageBody #t68Sync{color:#466254;font-size:14px;margin:8px 0;line-height:1.55}
+#workspace #pageBody .t68-direct .bw37-fields>label{font-size:14px}
+#workspace #pageBody .t68-direct .bw37-fields input,#workspace #pageBody .t68-direct .bw37-fields select{font-size:16px;margin-top:auto}
+#workspace #pageBody .t68-direct details>summary{cursor:pointer;line-height:1.55;font-weight:650;font-size:14px;padding:12px 0;color:#275139}
+#workspace #pageBody #t68Extra,#workspace #pageBody #t68Channels{border-block:1px solid #dce5da}
+#workspace #pageBody #t68Extra textarea{display:block;width:100%;padding:12px;border:1px solid #c9d7c5;border-radius:10px;margin:8px 0 14px;font:inherit;resize:vertical}
+#workspace #pageBody #t68Sync .t66-sync{display:flex;gap:8px;align-items:center;padding:8px 0 12px;font-weight:650}
+#workspace #pageBody #t68Sync .t66-sync input{width:19px;min-height:19px;accent-color:#22583f}
+#workspace #pageBody .t68-direct #bw37StudentFeedback:empty{display:none}
+#workspace #pageBody .t68-direct #bw37StudentFeedback{color:#844622}
+#workspace #pageBody .t68-direct .bw37-actions button{min-height:46px;cursor:pointer}
+#workspace #pageBody #t68Result{padding:22px;background:#f1f7ef;border-radius:16px;border:1px solid #ccdfce;scroll-margin-top:100px;line-height:1.7}
+#workspace #pageBody #t68Result p{margin:8px 0;font-size:15px}
+#workspace #pageBody #t68Result .t63-actions{margin-top:18px}
+@media(max-width:760px){
+  #workspace .bw63 .t63-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 7px;overflow:visible}
+  #workspace .bw63 .t63-tabs .t68-register{font-size:13px;white-space:normal;padding:5px 0;margin:0}
+  #workspace #pageBody .t68-mode button{padding-inline:4px;font-size:14px}
+  #workspace #pageBody .t68-direct .t63-head{margin:10px 0 6px}
+  #workspace #pageBody .t68-direct .bw37-actions button[type=submit]{flex:2}
+  #workspace #pageBody .t68-direct .bw37-fields{gap:12px;margin:12px 0}
+}

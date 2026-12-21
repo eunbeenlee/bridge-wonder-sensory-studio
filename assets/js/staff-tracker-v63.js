@@ -43,6 +43,7 @@
   }
   async function mount(root,ctx){
     root.innerHTML='<div class="bw63"><div class="t63-tabs" role="group" aria-label="학생 관리 보기">'+
+      (ctx.edit?'<button type="button" class="t68-register" data-view="5">＋ 학생 직접 등록</button>':'')+
       [['학생 관리',0],['정규생 DB',2],...(window.BWWeekly?[['주간 시간표',4]]:[]),['체험 일정',3],['유입 현황',1]].map(([x,i])=>'<button type="button" data-view="'+i+'">'+x+'</button>').join('')+
       '</div><div class="t63-body"></div></div>';
     const wrap=root.querySelector('.bw63'),body=wrap.querySelector('.t63-body'),$=s=>body.querySelector(s);
@@ -76,8 +77,9 @@
       active=index;ctx.changeView?.(index);
       wrap.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.view===index)));
     }
-    async function show(index,prefill,force=false){
-      if(!force&&active===index&&!prefill&&(index===2?$('#bw37StudentRows'):data))return;
+    async function show(index,prefill,force=false,{focusId='',promote=false,skipTracker=false}={}){
+      if(index===5&&!ctx.edit)return;
+      if(!force&&active===index&&!prefill&&(index===5?$('#bw37StudentEditor:not([hidden])'):index===2?$('#bw37StudentRows'):data))return;
       if(inline?.saving)return;
       if(active!==-1&&window.BW57Workspace?.confirmLeave()===false)return;
       window.BW57Workspace?.clearGuard();
@@ -87,12 +89,30 @@
       pick(index);
       body.innerHTML='<p class="t63-info" role="status">자료를 불러오는 중입니다.</p>';
       try {
+        if(index===5){
+          // Registration uses the private student DB even if the separate tracker is unavailable.
+          if(!window.BW37Academic)await ctx.loadAcademic();
+          if(!current(n))return;
+          await window.BW37Academic.renderStudents(body,{...ctx,direct:true,contactsAPI,
+            tracker:supportsContacts()?data:null,
+            readTable:async()=>{
+              const fresh=data||await getData();
+              if(!current(n))return null;
+              data=fresh;
+              return supportsContacts()?data:null;
+            },
+            changed:fresh=>{data=fresh;roster=null},
+            readBack:fresh=>{roster=fresh;rosterAt=Date.now()},
+            openDB:(focusId,promote)=>show(2,null,false,{focusId,promote,skipTracker:true}),another:()=>show(5,null,true),
+            isCurrent:()=>current(n)});
+          return;
+        }
         if(index===2){
           const reuse=roster&&Date.now()-rosterAt<30000;
           const [_,students,tracker]=await Promise.all([
             window.BW37Academic?null:ctx.loadAcademic?.(),
             ctx.loadAcademic?(reuse?roster:ctx.call('staff37ListStudents',ctx.token)):null,
-            data||(!ctx.loadAcademic||!ctx.edit?null:getData().catch(e=>{
+            data||(skipTracker||!ctx.loadAcademic||!ctx.edit?null:getData().catch(e=>{
               if(/로그인이 필요|시간이 만료|권한이 중지/.test(e.message))throw e;
               return null;
             }))
@@ -100,7 +120,7 @@
           if(!current(n))return;
           if(students&&!reuse){roster=students;rosterAt=Date.now()}
           if(tracker)data=tracker;
-          await window.BW37Academic.renderStudents(body,{...ctx,roster,prefillReceipt:receipt,fromTracker:prefill,
+          await window.BW37Academic.renderStudents(body,{...ctx,direct:false,roster,focusId,promote,prefillReceipt:receipt,fromTracker:prefill,
             tracker:supportsContacts()?data:null,contactsAPI,changed:fresh=>{data=fresh;rosterAt=Date.now()},
             reload:()=>show(2,null,true),back:()=>show(0),isCurrent:()=>current(n)});
           if(!current(n))return;
@@ -141,7 +161,7 @@
         if(index!==2&&/시트 연결 설정|시트에 접근하지 못했습니다/.test(e.message)){
           data=null;
           if(index===0){
-            await show(2);
+            await show(2,null,false,{skipTracker:true});
             if(!ctx.isCurrent()||active!==2||!wrap.isConnected)return;
             const notice=document.createElement('p');notice.className='t63-box';notice.setAttribute('role','status');
             notice.textContent='학생 관리 시트를 열 수 없어 기존 수강생과 반 배정 내역을 표시합니다. 학생 관리 탭에서 다시 시도할 수 있습니다. ';
@@ -295,7 +315,7 @@
       visible=rows;
       body.querySelectorAll('[data-layout]').forEach(b=>b.setAttribute('aria-pressed',String(tableMode===(b.dataset.layout==='grid'))));
       $('[data-xlsx]').disabled=!rows.length;
-      if(ctx.edit)$('[data-new]').textContent=tableMode?'상세 입력':'＋ 학생 추가';
+      if(ctx.edit)$('[data-new]').textContent='＋ 체험·상담 추가';
       $('#t63-main').classList.toggle('g67-main',tableMode);
       $('[data-result]').textContent=rows.length+'명 표시 · 전체 '+data.records.length+'명';
       $('[data-rows]').innerHTML=rows.length||tableMode?(tableMode?grid(rows.slice(0,take)):rows.slice(0,take).map(({v,row,contacts})=>'<article class="t63-row">'+
@@ -624,7 +644,7 @@
       dialog.showModal();
     }
     wrap.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(+b.dataset.view));
-    await show(ctx.prefillReceipt?2:[1,2,3,4].includes(ctx.view)?ctx.view:0);
+    await show(ctx.prefillReceipt?2:ctx.edit&&ctx.view===5?5:[1,2,3,4].includes(ctx.view)?ctx.view:0);
   }
   window.BW63Tracker=Object.freeze({mount});
 })();

@@ -7,6 +7,22 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
   const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const failure=e=>String(e?.message||e||'작업을 완료하지 못했습니다.');
+  const digits=s=>String(s||'').replace(/\D/g,'').replace(/^8210(?=\d{8}$)/,'010');
+  const norm=s=>String(s||'').toLowerCase().replace(/[\s()-]/g,'');
+  const isoDate=s=>String(s||'').trim().replace(/^(20\d\d)[.\/-]\s*(\d{1,2})[.\/-]\s*(\d{1,2})\.?$/,
+    (_,y,m,d)=>y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0'));
+  const fieldMap={
+    id:'bw37StudentId',revision:'bw37StudentRevision',inquiryReceipt:'bw37InquiryReceipt',
+    child:'bw37Child',birth:'bw37Birth',guardian:'bw37Guardian',relation:'bw37Relation',
+    phone:'bw37Phone',email:'bw37Email',joined:'bw37Joined',weekly:'bw37Weekly',
+    status:'bw37Status',verifiedAt:'bw37Verified',evidence:'bw37Evidence',note:'bw37Note'
+  };
+  function readStudent(){
+    const payload={};
+    for(const [name,id] of Object.entries(fieldMap))payload[name]=name==='revision'?Number($(id).value||0):$(id).value.trim();
+    payload.classIds=[$('bw37Class1').value,$('bw37Class2').value].filter(Boolean);
+    return payload;
+  }
   const opts=(list,selected)=>list.map(x=>'<option value="'+esc(x.value)+'"'+(x.value===selected?' selected':'')+'>'+esc(x.label)+'</option>').join('');
   const classOptions=(classes,selected)=>'<option value="">반 배정은 상담 후 선택</option>'+opts((classes||[]).map(x=>({value:x.id,label:x.id+' · '+x.day+' '+x.time})),selected);
   const imageChoices=[['welcome','감각 탐색 바구니'],['snowy','겨울 눈사람'],['colors','알록달록 색채'],['teddy','곰 인형'],['story-book','그림책']];
@@ -46,6 +62,240 @@
       '<button class="btn btn-outline" type="button" id="bw37NewStudent">다시 작성</button>'+
       '<span id="bw37StudentFeedback" role="status" class="bw37-help"></span></div></form></div></details>';
   }
+  // Reuse the same inputs and field limits for new records and subsequent edits.
+  function renderDirect(root,ctx){
+    root.innerHTML='<section class="t68-direct"><div class="t63-head"><h2 class="page-title">학생 직접 등록</h2>'+
+      '<button id="t68DB" type="button" class="t63-light">정규생 DB 열기</button></div>'+
+      '<p class="page-description">상담 기록이 없어도 등록할 수 있습니다. 이미 등록한 학생은 정규생 DB에서 수정하세요.</p>'+
+      '<div id="t68Result" role="status" hidden></div>'+studentEditor([])+'</section>';
+    const form=$('bw37StudentForm'),editor=$('bw37StudentEditor'),feedback=$('bw37StudentFeedback');
+    const label=id=>$(id).closest('label'),assign=form.querySelector('.bw37-assignment');
+    const main=form.querySelector('.bw37-fields'),status=$('bw37Status'),submit=form.querySelector('[type=submit]');
+    main.before(status);
+    status.hidden=true;
+    status.innerHTML=opts(['임시등록','재원'].map(x=>({value:x,label:x})),'임시등록');
+    editor.querySelector('summary').hidden=true;
+    editor.querySelector('.bw37-help').remove();
+    main.insertAdjacentHTML('beforebegin','<div class="t68-mode" role="group" aria-label="등록 유형">'+
+      '<button type="button" data-status="임시등록">기본 등록</button><button type="button" data-status="재원">정규 등록 · 반 배정</button></div>'+
+      '<p id="t68Guide" class="bw37-help"></p>');
+    main.insertAdjacentHTML('afterend','<details id="t68Extra"><summary>추가 정보 · 생년월일, 이메일, 메모</summary>'+
+      '<div class="bw37-fields"></div></details>');
+    const extra=$('t68Extra'),optional=extra.querySelector('.bw37-fields');
+    optional.append(label('bw37Birth'),label('bw37Email'),label('bw37Joined'));
+    extra.append(label('bw37Note'));
+    const more=assign.querySelector('.bw37-fields');
+    more.prepend(label('bw37Relation'),label('bw37Weekly'));
+    main.replaceChildren(label('bw37Child'),label('bw37Guardian'),label('bw37Phone'));
+    assign.querySelector('summary').textContent='수업반과 보호자 확인';
+    extra.before(assign);
+    extra.after(Object.assign(document.createElement('div'),{id:'t68Sync'}));
+    const slot=$('t68Sync'),api=ctx.contactsAPI;
+    let dirty=false,saving=false,finished=false,tracker=ctx.tracker,roster=null;
+    let waitingTable=!!ctx.readTable&&!tracker,waitingDB=true;
+    const current=()=>ctx.isCurrent()&&root.contains(form);
+    const open=(id,promote=false)=>ctx.openDB(id,promote);
+    $('t68DB').onclick=()=>open('');
+    window.BW57Workspace?.setGuard(()=>saving?'저장 결과를 확인하고 있습니다. 이동할까요?':dirty?'입력한 학생 정보를 저장하지 않고 이동할까요?':'');
+    form.addEventListener('input',()=>{dirty=true});
+    form.addEventListener('change',()=>{dirty=true});
+    function mode(){
+      const active=status.value==='재원';
+      form.querySelectorAll('[data-status]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.status===status.value)));
+      $('t68Guide').textContent=active?'기본 정보와 생년월일, 반 배정, 보호자 확인 내용을 입력하면 출결 명단에 반영됩니다.':
+        '아이 이름, 보호자 성함, 연락처만 입력하세요. 반 배정과 출결은 정규 등록 후 시작됩니다.';
+      submit.textContent=active?'정규 등록 확정':'기본 정보 저장';
+      assign.hidden=!active;assign.open=active;
+      if(active){
+        more.prepend(label('bw37Birth'));
+        if($('bw37Weekly').value==='미정')$('bw37Weekly').value='주 1회';
+      }else optional.prepend(label('bw37Birth'));
+      extra.querySelector('summary').textContent=active?'추가 정보 · 이메일, 접수일, 메모':'추가 정보 · 생년월일, 이메일, 접수일, 메모';
+      label('bw37Class2').hidden=$('bw37Weekly').value!=='주 2회';
+    }
+    form.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{
+      status.value=b.dataset.status;mode();feedback.textContent='';
+    });
+    status.onchange=mode;$('bw37Weekly').onchange=mode;
+    function syncOptions(){
+      if(!tracker||!api){
+        slot.textContent=waitingTable?'학생 관리표 연결 중 · 기본 정보는 먼저 저장할 수 있습니다.':
+          '정규생 DB에만 저장됩니다. 학생 관리표가 연결되면 등록 정보를 연결하세요.';
+        return;
+      }
+      slot.innerHTML='<label class="t66-sync"><input type="checkbox" id="bw66Sync" checked>학생 관리표에도 함께 저장</label>'+
+        '<details id="t68Channels"><summary>연락 채널 · 당근, 인스타그램, 웹사이트 등</summary>'+
+        api.fields(api.blank(),false,true)+'</details>';
+      $('bw66Sync').onchange=()=>{$('t68Channels').hidden=!$('bw66Sync').checked};
+    }
+    function reset(){
+      form.reset();$('bw37Joined').value=today();status.value='임시등록';mode();extra.open=false;
+      feedback.textContent='';syncOptions();dirty=false;
+    }
+    $('bw37NewStudent').onclick=()=>{
+      if(!saving&&(!dirty||window.confirm('입력한 내용을 지우고 다시 작성할까요?'))){reset();$('bw37Child').focus()}
+    };
+    function notice(message,id){
+      feedback.textContent=message;
+      if(id){
+        const field=$(id),details=field.closest('details');
+        if(details)details.open=true;
+        field.focus();
+      }
+      ctx.toast(message,true);
+    }
+    function expired(err){
+      if(!/로그인이 필요|시간이 만료|권한이 중지/.test(failure(err)))return false;
+      ctx.expired?.();return true;
+    }
+    function displayClasses(){
+      const classes=roster?.classes||[];
+      for(const id of ['bw37Class1','bw37Class2']){
+        $(id).innerHTML=classes.length?classOptions(classes,''):'<option value="">'+
+          (waitingDB?'반 목록 불러오는 중':roster?'배정 가능한 반이 없습니다':'반 목록을 불러오지 못했습니다')+'</option>';
+      }
+    }
+    async function loadRoster(){
+      waitingDB=true;displayClasses();
+      try{
+        const result=await ctx.call('staff37ListStudents',ctx.token);
+        if(current()&&!finished&&!saving&&Array.isArray(result?.manual)){
+          roster=result;ctx.readBack?.(result);
+        }
+      }catch(err){if(current()&&!finished&&!saving&&expired(err))return}
+      finally{waitingDB=false}
+      if(!current()||finished||saving)return;
+      displayClasses();
+      $('t68Retry').hidden=!!roster;
+    }
+    assign.insertAdjacentHTML('beforeend','<button type="button" id="t68Retry" class="t63-light" hidden>반 목록 다시 불러오기</button>');
+    $('t68Retry').onclick=()=>{$('t68Retry').hidden=true;loadRoster()};
+    async function connect(){
+      try{
+        const result=await ctx.readTable();
+        if(current()&&!finished&&!saving)tracker=result;
+      }catch(err){if(current()&&!finished&&!saving&&expired(err))return}
+      finally{waitingTable=false}
+      if(current()&&!finished&&!saving)syncOptions();
+    }
+    reset();loadRoster();if(waitingTable)connect();
+    function duplicate(student){
+      const same=(roster?.manual||[]).concat(roster?.online||[]).filter(s=>
+        norm(s.child)===norm(student.child)&&digits(s.phone)===digits(student.phone)&&
+        (!s.birth||!student.birth||isoDate(s.birth).slice(0,7)===student.birth.slice(0,7)));
+      if(!same.length)return false;
+      notice('같은 학생이 이미 등록되어 있습니다. 기존 정보를 확인하세요.');
+      const button=document.createElement('button');button.type='button';button.className='t63-light';
+      button.textContent='기존 학생 보기';button.onclick=()=>open(same.length===1?same[0].id:'');
+      feedback.append(' ',button);return true;
+    }
+    function trackerRow(student){
+      if(!tracker||!$('bw66Sync')?.checked)return null;
+      const matches=tracker.records.filter(r=>norm(r.v[0])===norm(student.child)&&
+        ((r.v[5]&&digits(r.v[5])===digits(student.phone))||(r.v[1]&&r.v[1]===student.birth)));
+      const r=matches[0];
+      if(matches.length>1||r?.contacts?.[7]||r&&(
+        r.v[0].trim()!==student.child||r.v[5]&&digits(r.v[5])!==digits(student.phone)||
+        r.v[1]&&student.birth&&r.v[1]!==student.birth)){
+        throw Error('학생 관리표에 같은 학생이 있습니다. 해당 행에서 등록 정보를 확인하세요.');
+      }
+      const v=r?r.v.slice():Array(16).fill('');
+      const extra=api.read(form,api.blank());
+      if(r){
+        if(!window.confirm('학생 관리표 '+r.row+'행에 같은 학생이 있습니다. 기존 상담·체험 기록에 연결할까요?'))
+          throw Error('등록을 취소했습니다. 학생 관리표에서 기존 내용을 확인하세요.');
+        r.contacts.forEach((x,i)=>{if(!extra[i])extra[i]=x});
+        student.birth=student.birth||v[1];
+        student.email=student.email||r.contacts[5];
+      }else v[2]=student.joined;
+      return {row:r?.row||0,rev:r?.rev||'',v,contacts:api.validate(extra)};
+    }
+    function success(student,ack,track){
+      dirty=false;finished=true;editor.hidden=true;
+      ctx.changed?.(ack.tracker||null);
+      const result=$('t68Result'),missing=track&&!ack.tracker;
+      result.hidden=false;
+      result.innerHTML='<h3>'+esc(student.child)+' · '+(student.status==='재원'?'정규 등록 완료':'기본 등록 완료')+'</h3>'+
+        '<p>학생번호 '+esc(ack.id)+(student.classIds.length?' · '+esc(student.classIds.join(', ')):'')+'</p>'+
+        '<p class="'+(missing?'t63-warn':'')+'">'+(missing?'정규생 DB에 저장했습니다. 학생 관리표 반영을 확인하세요. '+esc(ack.trackerError||''):
+          ack.tracker?'정규생 DB와 학생 관리표에 저장했습니다.':'정규생 DB에 저장했습니다. 학생 관리표는 변경하지 않았습니다.')+'</p>'+
+        '<p id="t68Check" class="bw37-help">저장된 학생번호로 명단을 다시 확인 중입니다.</p>'+
+        '<div class="t63-actions">'+(student.status==='임시등록'?'<button type="button" class="t63-add" id="t68Promote">정규 등록 · 반 배정</button>':'')+
+        '<button type="button" class="t63-light" id="t68Open">등록 정보 확인·수정</button>'+
+        '<button type="button" class="t63-light" id="t68Another">＋ 다른 학생 등록</button></div>';
+      $('t68Open').onclick=()=>open(ack.id);
+      if($('t68Promote'))$('t68Promote').onclick=()=>open(ack.id,true);
+      $('t68Another').onclick=()=>ctx.another?ctx.another():renderDirect(root,ctx);
+      result.scrollIntoView({block:'center'});
+      const check=$('t68Check');
+      // The receipt confirms the write. A separate read verifies persistence without retrying it.
+      ctx.call('staff37ListStudents',ctx.token).then(fresh=>{
+        if(!current())return;
+        const saved=fresh.manual.find(s=>s.id===ack.id);
+        if(!saved||saved.revision!==ack.revision||saved.status!==student.status||
+          norm(saved.child)!==norm(student.child)||digits(saved.phone)!==digits(student.phone)||
+          saved.guardian!==student.guardian||(saved.classIds||[]).join()!==student.classIds.join())throw Error();
+        ctx.readBack?.(fresh);check.textContent='정규생 DB에서 학생번호와 등록 정보를 다시 확인했습니다.';
+      }).catch(()=>{if(current())check.textContent='저장 응답을 받았지만 명단 재확인이 필요합니다. 다시 등록하지 말고 정규생 DB를 확인하세요.'});
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();if(saving||finished)return;
+      const p=readStudent();
+      if(!p.child)return notice('아이 이름을 입력하세요.','bw37Child');
+      if(!p.guardian)return notice('보호자 성함을 입력하세요.','bw37Guardian');
+      if(!/^[+0-9()\s-]+$/.test(p.phone)||!/^01(?:0\d{8}|[16789]\d{7,8})$/.test(digits(p.phone)))
+        return notice('보호자 휴대전화번호를 확인하세요.','bw37Phone');
+      p.phone=digits(p.phone);
+      if(p.birth&&p.birth>p.joined)return notice('생년월일과 최초 접수일을 확인하세요.','bw37Birth');
+      if(duplicate(p))return;
+      if(p.status==='재원'){
+        if(!p.birth)return notice('생년월일을 입력하세요.','bw37Birth');
+        if(p.relation==='미확인')return notice('보호자 관계를 선택하세요.','bw37Relation');
+        if(p.weekly==='미정')return notice('수업 횟수를 선택하세요.','bw37Weekly');
+        if(!$('bw37Class1').value)return notice(waitingDB?'반 목록을 불러오는 중입니다.':'첫 번째 수업반을 선택하세요.','bw37Class1');
+        if(p.weekly==='주 1회')p.classIds=p.classIds.slice(0,1);
+        else if(p.classIds.length!==2||new Set(p.classIds.map(id=>roster?.classes.find(c=>c.id===id)?.day)).size!==2)
+          return notice('주 2회 수업은 서로 다른 요일의 반을 선택하세요.','bw37Class2');
+        if(!p.verifiedAt)return notice('보호자 확인일을 입력하세요.','bw37Verified');
+        if(!p.evidence)return notice('보호자 확인 증빙을 입력하세요.','bw37Evidence');
+      }else{
+        Object.assign(p,{classIds:[],weekly:'미정',relation:'미확인',verifiedAt:'',evidence:''});
+      }
+      if((waitingTable||!roster)&&!window.confirm('아직 '+[!roster?'기존 명단':'',waitingTable?'학생 관리표':''].filter(Boolean).join('과 ')+
+        '을 확인하지 못했습니다. '+(waitingTable?'정규생 DB에만 먼저 저장할까요?':'저장할까요?')))return;
+      let track;
+      try{track=trackerRow(p)}
+      catch(err){if($('t68Channels'))$('t68Channels').open=true;return notice(failure(err))}
+      saving=true;feedback.textContent='학생 정보를 저장하고 있습니다…';
+      const controls=Array.from(form.elements).filter(el=>!el.disabled);
+      controls.forEach(el=>el.disabled=true);
+      try{
+        const ack=track?await ctx.call('staff66Enroll',ctx.token,p,track):await ctx.call('staff37SaveStudent',ctx.token,p);
+        if(!current())return;
+        if(!ack?.ok||!ack.id||!Number.isInteger(ack.revision))throw Error('저장 결과를 확인할 수 없습니다.');
+        success(p,ack,track);
+      }catch(err){
+        if(!current()||expired(err))return;
+        const message=failure(err);
+        if(/연결|응답|저장 결과|다시 등록|이미|같은 이름|중복/.test(message)){
+          feedback.textContent='명단에서 저장 여부를 확인하고 있습니다…';
+          try{
+            const fresh=await ctx.call('staff37ListStudents',ctx.token);
+            if(!current())return;
+            roster=fresh;ctx.changed?.(null);ctx.readBack?.(fresh);
+            if(duplicate(p))return;
+          }catch(readError){if(!current()||expired(readError))return}
+          notice(message+' 다시 등록하기 전에 정규생 DB를 확인하세요.');
+        }else notice(message);
+      }finally{
+        saving=false;controls.forEach(el=>el.disabled=false);
+        if(current()&&!finished){
+          if(!roster&&!waitingDB)$('t68Retry').hidden=false;
+          if(!tracker&&!waitingTable)syncOptions();
+        }
+      }
+    };
+  }
   function studentRows(records,editable){
     if(!records.length)return '<tr><td colspan="6" class="bw37-empty">검색 결과가 없습니다.</td></tr>';
     return records.map(s=>{
@@ -54,11 +304,13 @@
         '<td>'+esc(label)+'</td><td>'+esc(s.guardian||'—')+'</td>'+
         '<td>'+esc(s.phone||'—')+'</td>'+
         '<td><span class="bw37-pill">'+esc(s.status==='임시등록'?'기본정보 접수':s.status)+'</span></td><td>'+
-        (s.source==='직접 등록'?(editable?'<button type="button" class="btn btn-outline btn-small" data-bw37-edit="'+esc(s.id)+'">수정</button>':'직접 등록'):
+        (s.source==='직접 등록'?(editable?'<button type="button" class="btn btn-outline btn-small" data-bw37-edit="'+esc(s.id)+'">수정</button>'+
+          (s.status==='임시등록'?' <button type="button" class="btn btn-outline btn-small" data-bw37-promote="'+esc(s.id)+'">정규 전환</button>':''):'직접 등록'):
           '<span class="bw37-origin">온라인 등록 원본</span>')+'</td></tr>';
     }).join('');
   }
   async function renderStudents(root,context){
+    if(context.direct&&context.edit)return renderDirect(root,context);
     root.innerHTML='<div class="t63-head"><h2 class="page-title">정규생 DB</h2><div class="t63-actions" id="bw66Actions"></div></div>'+
       '<p class="page-description">등록된 학생을 검색해 반이나 재원 상태를 변경할 수 있습니다.</p>'+
       '<div class="bw37-notice">보호자 확인과 반 배정을 마친 재원생이 출결·정원에 반영됩니다. 온라인 계약은 조회만 가능합니다.</div>'+
@@ -88,8 +340,6 @@
     const contacts=context.contactsAPI,actions=$('bw66Actions');
     let tracker=context.tracker,selected=null;
     const byId=id=>id&&tracker?.records.find(r=>r.contacts[7]===id);
-    const digits=s=>String(s||'').replace(/\D/g,'').replace(/^8210(?=\d{8}$)/,'010');
-    const norm=s=>String(s||'').toLowerCase().replace(/[\s()-]/g,'');
     function shortcut(id,label,on,primary=false){
       const b=document.createElement('button');b.type='button';b.id=id;b.textContent=label;
       b.className=primary?'t63-add':'t63-light';b.onclick=on;actions.append(b);
@@ -100,15 +350,17 @@
       if(!canReplace())return;
       reset();regular();$('bw37Child').focus();
     },true);
-    const fieldMap={
-      id:'bw37StudentId',revision:'bw37StudentRevision',inquiryReceipt:'bw37InquiryReceipt',
-      child:'bw37Child',birth:'bw37Birth',guardian:'bw37Guardian',relation:'bw37Relation',
-      phone:'bw37Phone',email:'bw37Email',joined:'bw37Joined',weekly:'bw37Weekly',
-      status:'bw37Status',verifiedAt:'bw37Verified',evidence:'bw37Evidence',note:'bw37Note'
-    };
     function regular(){
-      $('bw37Status').value='재원';$('bw37Weekly').value='주 1회';
+      $('bw37Status').value='재원';
+      if($('bw37Weekly').value==='미정')$('bw37Weekly').value='주 1회';
       $('bw37Class1').closest('details').open=true;
+    }
+    function editProfile(student,promote){
+      setStudent(student);
+      if(promote&&student.status==='임시등록'){
+        regular();edited=true;
+        $('bw37StudentFeedback').textContent='반과 보호자 확인 내용을 입력한 뒤 저장해야 정규 등록이 확정됩니다.';
+      }
     }
     function connection(r,existing=false){
       selected=r||null;
@@ -136,7 +388,7 @@
       reset();
       for(const [key,id] of Object.entries(fieldMap)){
         if(key==='revision'&&p.revision!==undefined)$(id).value=String(p.revision);
-        else if(p[key]!==undefined && p[key]!==null)$(id).value=String(p[key]);
+        else if(p[key]!==undefined && p[key]!==null)$(id).value=$(id).type==='date'?isoDate(p[key]):String(p[key]);
       }
       connection(r,!!p.id);
       const assigned=p.classIds||[];
@@ -158,10 +410,10 @@
         (!classId||s.classIds?.includes(classId)||s.classId===classId));
       $('bw37StudentRows').innerHTML=studentRows(records,context.edit!==false);
       $('bw37StudentCount').textContent=records.length+'명';
-      $('bw37StudentRows').querySelectorAll('[data-bw37-edit]').forEach(button=>{
+      $('bw37StudentRows').querySelectorAll('[data-bw37-edit],[data-bw37-promote]').forEach(button=>{
         button.onclick=()=>{
-          const target=manual.find(s=>s.id===button.dataset.bw37Edit);
-          if(target&&canReplace())setStudent(target);
+          const target=manual.find(s=>s.id===(button.dataset.bw37Edit||button.dataset.bw37Promote));
+          if(target&&canReplace())editProfile(target,button.dataset.bw37Promote);
         };
       });
     }
@@ -229,9 +481,7 @@
     $('bw37StudentForm').onsubmit=async e=>{
       e.preventDefault();
       if(saving)return;
-      const payload={};
-      for(const [name,id] of Object.entries(fieldMap))payload[name]=name==='revision'?Number($(id).value||0):$(id).value.trim();
-      payload.classIds=[$('bw37Class1').value,$('bw37Class2').value].filter(Boolean);
+      const payload=readStudent();
       const feedback=$('bw37StudentFeedback');
       if(payload.status==='재원'){
         if(payload.relation==='미확인'){feedback.textContent='보호자 관계를 선택하세요.';$('bw37Relation').focus();return}
@@ -275,7 +525,9 @@
         if(ack.tracker){tracker=ack.tracker;context.changed?.(tracker)}
         const missed=track&&!ack.tracker;
         if(missed){tracker=null;context.changed?.(null)}
-        reset();list();
+        reset();
+        for(const field of ['bw37StudentSearch','bw37StudentClass','bw37StudentState'])$(field).value='';
+        list();
         const message=missed?'정규생 DB는 저장됐습니다. 학생 관리표를 새로고침하고 해당 행의 정규 등록에서 기존 학생을 연결하세요. '+(ack.trackerError||''):
           ack.tracker?.auditWarning?'두 명단을 저장했습니다. 이용 기록을 확인해 주세요.':
           track?'정규생 DB와 학생 관리표를 저장했습니다.':'정규생 DB에 저장했습니다.';
@@ -294,6 +546,13 @@
     };
     reset();list();
     if(context.contactsAPI)$('bw37StudentEditor').open=false;
+    if(context.focusId){
+      const found=manual.find(s=>s.id===context.focusId);
+      $('bw37StudentSearch').value=context.focusId;list();
+      if(found)editProfile(found,context.promote);
+      else if(!online.some(s=>s.id===context.focusId))context.toast('학생번호로 조회되지 않았습니다. 명단을 새로고침해 주세요.',true);
+      return;
+    }
     if(context.fromTracker){
       const r=context.fromTracker;
       const [child,birth,joined,,guardian,phone]=r.v;
