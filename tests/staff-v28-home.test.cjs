@@ -11,11 +11,13 @@ check('dashboard paints authenticated menu before counts',()=>{
  assert.ok(start>=0&&end>start);
  const body=app.slice(start,end);
  assert.ok(body.indexOf("$('pageBody').innerHTML")>=0);
- assert.ok(body.indexOf("$('pageBody').innerHTML")<body.indexOf("call('staffDashboard',token)"));
- assert.match(body,/call\('staffDashboard',token\)\.then/);
+ assert.ok(body.indexOf("$('pageBody').innerHTML")<body.indexOf("call('staffDashboard',token,true)"));
+ assert.match(body,/call\('staffDashboard',token,true\)\.then/);
 });
-check('action center is concurrent and nonblocking',()=>{
- assert.match(app,/renderHome=function\(\)\{[\s\S]*?call\('staff20ActionCenter',token\)\.then/);
+check('action center uses the bundled summary without waiting on another request',()=>{
+ assert.match(app,/call\('staffDashboard',token,true\)\.then[\s\S]*?bw72ShowTasks\(r,nav,epoch\)/);
+ assert.match(app,/Array\.isArray\(summary\?\.items\)\?Promise\.resolve\(summary\):call\('staff20ActionCenter',state\.token\)/);
+ assert.doesNotMatch(app,/await (?:bw72ShowTasks|call\('staff20ActionCenter')/);
 });
 check('older home refresh responses never overwrite newer view',()=>{
  assert.match(app,/bw282HomeEpoch/);assert.match(app,/epoch===bw282HomeEpoch/);

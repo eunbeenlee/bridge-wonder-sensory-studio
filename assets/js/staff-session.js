@@ -81,9 +81,10 @@
       <p id="bw70Desc"></p>
       <div id="bw70Detail"><div id="bw70User"></div><div id="bw70Email"></div>
         <div id="bw70Expiry"><span>만료 예정</span><strong id="bw70Time"></strong></div></div>
-      <form id="bw70Form" method="dialog" autocomplete="off">
+      <form id="bw70Form" method="dialog" autocomplete="on">
+        <input type="text" name="username" id="bw72AccountHint" autocomplete="username" readonly hidden>
         <label for="bw70Password">현재 비밀번호</label>
-        <div class="bw70-password"><input id="bw70Password" type="password" autocomplete="current-password" maxlength="100" required>
+        <div class="bw70-password"><input id="bw70Password" name="password" type="password" autocomplete="current-password" maxlength="100" required>
           <button id="bw70See" type="button" aria-label="비밀번호 표시" aria-pressed="false">보기</button></div>
         <p id="bw70Feedback" aria-live="polite" role="status"></p>
         <button type="submit" id="bw70Submit">로그인 연장</button>
@@ -172,6 +173,7 @@
     if(!s.panel.open)s.previous=document.activeElement;
     s.warning.hidden=true;
     const email=s.user.email||'';
+    $('bw72AccountHint').value=email;
     const mask=email.split('@');
     $('bw70User').textContent=locked?'기존 계정':(s.user.name||'직원')+' · '+(roles[s.user.role]||'직원');
     $('bw70Email').textContent=locked&&mask.length===2?mask[0].slice(0,2)+'•••@'+mask[1]:email;

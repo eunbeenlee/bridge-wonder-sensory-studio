@@ -349,6 +349,10 @@ async function openPage(url,role='owner',access={},backend=null) {
    $('#bw37Child').value='작성중인학생';
    expire(w,5);assert.equal($('#bw70Warn').hidden,false);
    await click('#bw70Extend');assert($('#bw70Panel').open);
+   assert.equal($('#bw70Form').getAttribute('autocomplete'),'on');
+   assert($('#bw72AccountHint').hidden&&$('#bw72AccountHint').readOnly);
+   assert.equal($('#bw72AccountHint').value,'fixture@example.test');
+   assert.equal($('#bw70Password').autocomplete,'current-password');
    await click('#bw70See');assert.equal($('#bw70Password').type,'text');
    await click('#bw70Close');assert.equal($('#bw70Password').type,'password');
    await click('#bw70Later');assert($('#bw70Warn').hidden);

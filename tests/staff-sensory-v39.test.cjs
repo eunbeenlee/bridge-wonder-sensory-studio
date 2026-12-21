@@ -54,7 +54,7 @@ test('dashboard groups allowed work without new private API calls',()=>{
   assert.match(app,/상담·등록/);
   assert.match(app,/오감놀이 준비/);
   assert.match(app,/스튜디오 운영/);
-  assert.match(app,/call\('staffDashboard',token\)\.then/);
+  assert.match(app,/call\('staffDashboard',token,true\)\.then/);
   assert.match(app,/bw24Can\(x\[0\]\)/);
   assert.doesNotMatch(portal,/fetch\s*\(|localStorage|sessionStorage|SPREADSHEET_ID/);
 });
