@@ -2,7 +2,8 @@
 (function(){
  'use strict';
  const $=id=>document.getElementById(id);
- const rpc=(name,...args)=>window.BW27Bridge.request(name,args);
+ const session=window.BW70Session;
+  const rpc=(name,...args)=>session?session.request(name,...args):window.BW27Bridge.request(name,args);
  const definitions={
   inquiries:{title:'상담 연락',module:'inquiries',url:'?area=consult&page=inquiries'},
   registrations:{title:'등록 상태 확인',module:'registrations',url:'?area=consult&page=registrations'},
@@ -109,7 +110,7 @@
    if(!root.children.length)root.appendChild(node('p',q?'검색 결과가 없습니다. 다른 업무 이름으로 찾아보세요.':'현재 권한으로 이용할 수 있는 바로가기가 없습니다.'));
  }
  function clear(){
-   generation++;token='';user=null;loading=false;
+   session?.clear();generation++;token='';user=null;loading=false;
    $('bw58Workspace').hidden=true;$('bw58Access').hidden=false;$('bw58Logout').hidden=true;
    $('bw58Cards').replaceChildren();$('bw58Due').replaceChildren();$('bw58ReadinessStats').replaceChildren();
    $('bw58Links').replaceChildren();$('bw58Date').textContent='확인 전';filter='all';applyFilter();
@@ -122,7 +123,7 @@
    // Remove prior metrics before every read, so failed/revoked requests cannot show stale counts.
    $('bw58Cards').replaceChildren();applyFilter();readiness(null);$('bw58Date').textContent='확인 중';
    notice('bw58State','현재 권한과 업무 기록을 확인하고 있어요.');
-   const active=()=>epoch===generation&&currentToken===token;
+   const active=()=>epoch===generation&&!!token;
    try{
      if(!initial){
        const fresh=await rpc('staffCurrentUser',currentToken);
@@ -130,7 +131,7 @@
        if(fresh?.mustChange||fresh?.permissions?.read?.home!==true)throw Error('업무 권한을 다시 확인해 주세요.');
        user=fresh;window.BW57Workspace?.setUser(user);drawLinks();
      }
-     const result=await rpc('staff58WorkspaceSnapshot',currentToken);
+     const result=await rpc('staff58WorkspaceSnapshot',token);
      if(!active())return;
      if(result?.version!=='58.0.0'||!Array.isArray(result.blocks))throw Error('업무 집계 응답을 확인해 주세요.');
      $('bw58Date').textContent=String(result.date||'확인 전');
@@ -153,21 +154,28 @@
  $('bw58Logout').addEventListener('click',()=>{
    const previous=token;clear();
    try{sessionStorage.removeItem('bw17_staff_session');}catch(_){}
-   notice('bw58Access','로그아웃했습니다. 직원 홈에서 다시 로그인할 수 있어요.');
+   notice('bw58Access','로그아웃했습니다.');session?.loginLink($('bw58Access'));
    if(previous)rpc('staffLogout',previous).catch(()=>{});
  });
  async function start(){
    try{token=sessionStorage.getItem('bw17_staff_session')||'';}catch(_){}
-   if(!token){notice('bw58Access','직원 홈에서 로그인한 뒤 오늘의 업무를 확인해 주세요.');return;}
+   if(!token){notice('bw58Access','직원 홈에서 로그인한 뒤 오늘의 업무를 확인해 주세요.');session?.loginLink($('bw58Access'));return;}
    const epoch=generation,currentToken=token;
    try{
      const result=await rpc('staffCurrentUser',currentToken);
      if(epoch!==generation||currentToken!==token)return;
      if(result?.mustChange||result?.permissions?.read?.home!==true)throw Error('업무 권한을 확인해 주세요.');
      user=result;window.BW57Workspace?.setUser(user);
+     session?.start({token,user,replace:(next,info)=>{token=next;user=info;},leave:message=>{
+       clear();notice('bw58Access',message);session.loginLink($('bw58Access'));
+     }});
      $('bw58Access').hidden=true;$('bw58Workspace').hidden=false;$('bw58Logout').hidden=false;
      drawLinks();await refresh(true);
-   }catch(_){clear();notice('bw58Access','직원 로그인 상태를 확인하지 못했어요. 직원 홈에서 다시 로그인해 주세요.',true);}
+   }catch(err){
+     if(epoch!==generation||currentToken!==token)return;
+     notice('bw58Access','접속 상태를 확인하지 못했습니다. 다시 시도해 주세요.',true);
+     session?.loginLink($('bw58Access'),err);
+   }
  }
  start();
 })();

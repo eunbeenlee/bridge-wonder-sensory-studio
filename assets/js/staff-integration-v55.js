@@ -6,7 +6,8 @@
   const labels={core:'기본 운영 대장',academic:'학사·체험',lesson:'수업안 파일',finance:'재무',payroll:'급여',pricing:'정규 과정 요금',content:'운영 자료'};
   const statuses={ready:'정상',present:'존재 확인',missing:'미설치',mismatch:'구조 확인 필요'};
   let token='',authorized=false,loaded=false,draft=null,published=null,busy=false,diagnosing=false,dirty=false,pending=null;
-  const rpc=(name,...args)=>window.BW27Bridge.request(name,args);
+  const session=window.BW70Session;
+  const rpc=(name,...args)=>session?session.request(name,...args):window.BW27Bridge.request(name,args);
   function message(id,text,error=false){const el=$(id);el.textContent=text;el.dataset.error=error?'1':'0';}
   function numbers(){
     const weeks=Number($('bw55Weeks').value),total=Number($('bw55Total').value);
@@ -114,14 +115,19 @@
   $('bw55ReloadPrice').addEventListener('click',()=>readPrice());
   async function start(){
     try{token=sessionStorage.getItem('bw17_staff_session')||'';}catch(_){}
-    if(!token){message('bw55Access','직원 홈에서 원장 계정으로 로그인한 뒤 이 화면을 열어 주세요.');return;}
+    if(!token){message('bw55Access','직원 홈에서 원장 계정으로 로그인한 뒤 이 화면을 열어 주세요.');session?.loginLink($('bw55Access'));return;}
     try{
       const user=await rpc('staffCurrentUser',token);
       if(user?.role!=='owner'||user.mustChange){message('bw55Access','원장 계정으로 로그인해야 연동·요금 관리 화면을 이용할 수 있습니다.',true);return;}
-      authorized=true;$('bw55Workspace').hidden=false;$('bw55Access').hidden=true;
+      session?.start({token,user,replace:next=>{token=next;},leave:message=>{
+       token='';authorized=false;window.BW57Workspace?.clearUser();
+       $('bw55Workspace').hidden=true;
+       const box=$('bw55Access');box.hidden=false;box.textContent=message;session.loginLink(box);
+     }});
+     authorized=true;$('bw55Workspace').hidden=false;$('bw55Access').hidden=true;
       window.BW57Workspace?.setUser(user);window.BW57Workspace?.setGuard(()=>busy?'저장 또는 공개 승인 결과를 확인 중입니다. 이동할까요?':dirty||pending?'저장하지 않은 요금 초안이 있습니다. 이동할까요?':'');
       await Promise.all([diagnose(),readPrice(true)]);
-    }catch(error){message('bw55Access','로그인 상태를 확인하지 못했습니다. 직원 홈에서 다시 로그인해 주세요.',true);}
+    }catch(error){message('bw55Access','로그인 상태를 확인하지 못했습니다. 직원 홈에서 다시 로그인해 주세요.',true);session?.loginLink($('bw55Access'),error);}
   }
   controls();start();
 })();

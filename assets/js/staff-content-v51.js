@@ -19,11 +19,17 @@
   const state={token:'',user:null,items:[],signature:'',canWrite:false,busy:false,selected:null,dirty:false,loading:false,ready:false,stale:false,generation:0,pending:null,visible:50};
   let searchTimer=null;
   const safe=x=>String(x==null?'':x);
-  const rpc=(name,...args)=>window.BW27Bridge.request(name,args);
+  const session=window.BW70Session;
+  const rpc=(name,...args)=>session?session.request(name,...args):window.BW27Bridge.request(name,args);
   const field=name=>document.querySelector('[name="'+name+'"]');
   const feedback=(message,error)=>{const el=$('systemMessage');if(!el)return;el.textContent=message;el.dataset.error=error?'1':'0';};
   const canSee=(code)=>Boolean(state.user?.permissions?.read?.[sections[code].module]) && (code==='lessons'||code==='materials'||['owner','director'].includes(state.user?.role)) && (code!=='costs'||state.user?.role==='owner');
-  function startScreen(){
+  function startScreen(login){
+    session?.start({
+      user:state.user,token:state.token,fresh:!!login,minutes:login?.expiresInMinutes,
+      replace:(token,user)=>{state.token=token;state.user=user;},
+      leave:message=>{showLogin();$('authFeedback').textContent=message;}
+    });
     state.ready=false;state.stale=false;state.pending=null;
     $('auth').hidden=true;$('app').hidden=false;
     window.BW57Workspace?.setUser(state.user);
@@ -106,7 +112,7 @@
     $('refreshBtn').disabled=state.busy||state.loading;
     for(const el of $('entryForm').querySelectorAll('input:not([type=hidden]),textarea,select'))el.disabled=state.busy||!state.canWrite;
   }
-  const current=(generation,token)=>state.generation===generation&&state.token===token&&Boolean(token);
+  const current=(generation,token)=>state.generation===generation&&Boolean(state.token&&token);
   async function load(force){
     if(!state.token||state.loading||state.busy||document.visibilityState==='hidden')return;
     const generation=state.generation,token=state.token;state.loading=true;updateButtons();
@@ -180,6 +186,8 @@
     finally{if(current(generation,token))setSaving(false);}
   }
   function showLogin(){
+    session?.clear();
+    $('authPassword').value='';$('authEmail').value='';$('search').value='';
     $('app').hidden=true;$('auth').hidden=false;
     state.generation++;state.token='';state.user=null;state.items=[];state.signature='';state.ready=false;state.canWrite=false;state.loading=false;state.busy=false;state.pending=null;state.stale=false;state.visible=50;
     window.BW57Workspace?.clearUser();clearForm();$('items').replaceChildren();$('userLabel').textContent='';$('sectionNav').replaceChildren();
@@ -189,14 +197,24 @@
     try{state.token=sessionStorage.getItem(storageKey)||'';}catch(_){}
     if(!state.token)return showLogin();
     const generation=state.generation,token=state.token;
-    try{const user=await rpc('staffCurrentUser',token);if(!current(generation,token))return;state.user=user;}catch(_){if(current(generation,token))showLogin();return;}
+    try{const user=await rpc('staffCurrentUser',token);if(!current(generation,token))return;state.user=user;}catch(err){
+      if(!current(generation,token))return;
+      if(session?.code(err)){showLogin();$('authFeedback').textContent='이전 접속이 종료됐습니다. 다시 로그인해 주세요.';}
+      else{
+        state.token='';$('auth').hidden=false;
+        $('authFeedback').textContent='접속 상태를 확인할 수 없습니다. ';
+        const retry=document.createElement('button');retry.type='button';retry.textContent='다시 연결';
+        retry.onclick=()=>{retry.disabled=true;restore();};$('authFeedback').appendChild(retry);
+      }
+      return;
+    }
     if(state.user?.mustChange||!canSee(section)){
       showLogin();$('authFeedback').textContent='권한 또는 비밀번호 설정을 확인해 주세요. 직원 홈에서 다시 로그인할 수 있습니다.';return;
     }
     startScreen();await load(true);
   }
   $('authForm').addEventListener('submit',async event=>{
-    event.preventDefault();const btn=$('authSubmit');btn.disabled=true;btn.textContent='로그인 확인 중…';
+    event.preventDefault();const btn=$('authSubmit');if(btn.disabled||state.token)return;btn.disabled=true;btn.textContent='로그인 확인 중…';
     $('authFeedback').textContent='계정을 확인하고 있습니다.';
     try{
       const email=$('authEmail').value.trim().toLowerCase(),password=$('authPassword').value;
@@ -207,7 +225,7 @@
       if(state.user.mustChange){showLogin();throw Error('임시 비밀번호를 먼저 변경해 주세요. 직원 로그인에서 비밀번호를 설정할 수 있습니다.');}
       if(!canSee(section)){showLogin();throw Error('이 업무에 접근할 권한이 없습니다.');}
       try{sessionStorage.setItem(storageKey,state.token);}catch(_){}
-      $('authPassword').value='';startScreen();await load(true);
+      $('authPassword').value='';startScreen(response);await load(true);
     }catch(error){$('authFeedback').textContent=error.message||'로그인에 실패했습니다.';}
     finally{btn.disabled=false;btn.textContent='로그인';}
   });
@@ -224,6 +242,6 @@
     if(token)rpc('staffLogout',token).catch(()=>{});
   });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.token)load(true);});
-  window.setInterval(()=>{if(state.token&&document.visibilityState==='visible')load(false);},45000);
+  window.setInterval(()=>{if(state.token&&!session?.locked()&&document.visibilityState==='visible')load(false);},45000);
   restore();
 })();

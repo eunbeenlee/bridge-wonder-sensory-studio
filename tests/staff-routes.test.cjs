@@ -28,6 +28,10 @@ async function openPage(url,role='owner',access={},backend=null) {
    switch(name){
     case 'bridgeHealth':return {version:'27.0.0',transport:'google-apps-script'};
     case 'staffCurrentUser':return user;
+    case 'staff23PasswordLogin':{
+      if(args[0].password!=='valid-fixture-password')throw Error('비밀번호가 올바르지 않습니다.');
+      return {token:'renewed-'+requests.filter(n=>n===name).length,user,expiresInMinutes:60};
+    }
     case 'staffDashboard':return {role,classCount:0,newInquiries:1,pendingEnrollments:0};
     case 'staff20ActionCenter':return {items:[]};
     case 'staffListInquiries':return [lead,{...lead,receipt:'SAMPLE02',child:child[0],displayName:child[0],phone:'01000000000'}];
@@ -275,7 +279,15 @@ async function openPage(url,role='owner',access={},backend=null) {
  const pages={workbench:'staff58WorkspaceSnapshot',integration:'staff55SystemStatus',planning:'staff56PlanningRead',...Object.fromEntries(['content','curriculum','costs','materials','templates','settings'].map(x=>[x,'staff51ListContent']))};
  for(const [p,method] of Object.entries(pages)){
   const a=await openPage(p+'/');
-  try{a.verify(p);assert(a.requests.includes(method),p+' '+a.requests.join(' '));assert(!a.$('#bw57WorkspaceNav').hidden)}
+  try{
+    a.verify(p);assert(a.requests.includes(method),p+' '+a.requests.join(' '));assert(!a.$('#bw57WorkspaceNav').hidden);
+    await a.click('#bw70Account');assert(a.$('#bw70Panel').open);await a.click('#bw70Close');
+    if(a.$('#entryForm'))a.$('[name=title]').value='작성 중';
+    expire(a.w);assert(a.w.BW70Session.locked(),p);
+    await resume(a);assert(!a.w.BW70Session.locked(),p);
+    if(a.$('#entryForm'))assert.equal(a.$('[name=title]').value,'작성 중');
+    a.verify(p+' resumed');
+  }
   finally{a.close()}
  }
  console.log('PASS all '+Object.keys(pages).length+' dedicated Staff workspaces');
@@ -310,6 +322,80 @@ async function openPage(url,role='owner',access={},backend=null) {
    await click('#logoutBtn');assert.equal($('#pageBody').textContent,'');
    console.log('PASS weekly dates, slots, capacity, modal, no duplicate read, role-safe navigation and logout');
  }finally{desk.close()}
+ function expire(w,remaining=0){
+   const time=Number(w.sessionStorage.getItem('bw70_until'))-remaining*60000;
+   w.Date.now=()=>time;
+   w.dispatchEvent(new w.Event('focus'));
+ }
+ async function resume(a,password='valid-fixture-password'){
+   a.$('#bw70Password').value=password;
+   await a.click('#bw70Submit');
+ }
+ const reauth=await openPage(route);
+ try{
+   const {w,$,requests,click}=reauth;
+   $('#bw37Child').value='작성중인학생';
+   expire(w,5);assert.equal($('#bw70Warn').hidden,false);
+   await click('#bw70Extend');assert($('#bw70Panel').open);
+   await click('#bw70See');assert.equal($('#bw70Password').type,'text');
+   await click('#bw70Close');assert.equal($('#bw70Password').type,'password');
+   await click('#bw70Later');assert($('#bw70Warn').hidden);
+   expire(w);assert(w.document.documentElement.classList.contains('bw70-locked'));
+   assert.equal(w.sessionStorage.getItem('bw17_staff_session'),null);
+   assert(!$('#bw70Email').textContent.includes('fixture@'));
+   w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
+   assert($('#bw70Panel').open);assert($('#bw70Close').hidden);
+   await resume(reauth,'invalid-fixture-password');
+   assert(w.BW70Session.locked());assert.match($('#bw70Feedback').textContent,/올바르지/);
+   await resume(reauth);
+   assert(!$('#bw70Panel').open);assert(!w.BW70Session.locked());
+   assert.equal($('#bw37Child').value,'작성중인학생');
+   assert.equal($('#bw70Left').textContent,'60분');
+   assert.equal(w.sessionStorage.getItem('bw17_staff_session'),'renewed-2');
+   assert(!/작성중인학생|fixture-password/.test(JSON.stringify(w.sessionStorage)));
+   assert(!requests.some(n=>/Save|Enroll/.test(n)));
+   reauth.verify('reauthentication');
+   console.log('PASS session warning, lock, failed password, draft recovery and token replacement');
+ }finally{reauth.close()}
+ const history=[],expiry='접속 시간이 만료되었습니다. 다시 로그인해 주세요.';
+ const interrupted=await openPage('?area=consult&page=students','owner',{},{
+   staff63StudentList:token=>{
+     history.push(token);
+     if(history.length===2)throw Error(expiry);
+     return {records,sources,at:'2026-12-21'};
+   },
+   staff63StudentSave:token=>{history.push(token);throw Error(expiry)}
+ });
+ try{
+   const {w,$,click,requests}=interrupted;
+   await click('[data-refresh]');assert(w.BW70Session.locked());
+   await resume(interrupted);
+   assert.deepEqual(history,['owner-token','owner-token','renewed-1']);
+   await click('[data-row="6"]');
+   $('[name=c0]').value='수정중인학생';
+   $('dialog.t63-editor form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+   await tick();assert(w.BW70Session.locked());
+   await resume(interrupted);
+   assert.equal(requests.filter(n=>n==='staff63StudentSave').length,1);
+   assert.equal(history[3],'renewed-1');
+   assert.equal($('[name=c0]').value,'수정중인학생');
+   assert.match($('[data-note]').textContent,/다시 저장/);
+   assert(!$('.t63-editor button[type=submit]').disabled);
+   await click('#bw70Account');await click('#bw70Leave');
+   assert.equal($('#pageBody').textContent,'');assert($('#workspace').hidden);
+   assert.equal(w.sessionStorage.getItem('bw70_until'),null);
+   console.log('PASS session recovery retries only the expired read and never duplicates a write');
+ }finally{interrupted.close()}
+ const changed=await openPage(route,'owner',{},{
+   staff23PasswordLogin:()=>({token:'rejected-fixture',user:{role:'owner',email:'different@example.test'}})
+ });
+ try{
+   expire(changed.w);await resume(changed);
+   assert(changed.$('#workspace').hidden);assert.equal(changed.$('#pageBody').textContent,'');
+   assert.equal(changed.w.sessionStorage.getItem('bw17_staff_session'),null);
+   assert.match(changed.$('#loginFeedback').textContent,/권한/);
+   console.log('PASS session recovery rejects changed account and clears the previous view');
+ }finally{changed.close()}
  const sample=await openPage('','owner',{records});
  try{
    const {$,w,click,requests}=sample;

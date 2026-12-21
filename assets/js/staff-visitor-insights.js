@@ -45,7 +45,9 @@
     $('traffic-status').textContent = '방문 통계를 조회하고 있습니다.';
     try {
       const token = sessionStorage.getItem('bw17_staff_session');
-      const data = await window.BW27Bridge.request('staffTrafficInsights',[token,days]);
+      const data = window.BW70Session
+        ? await window.BW70Session.request('staffTrafficInsights',token,days)
+        : await window.BW27Bridge.request('staffTrafficInsights',[token,days]);
       if (!data || !Array.isArray(data.rows) || data.days !== days) throw Error('조회 형식을 확인해 주세요.');
       show(data.rows,days);
       $('traffic-report').hidden = false;

@@ -50,7 +50,7 @@
     const timer = setTimeout(() => controller.abort(), timeout);
     const started = Date.now();
     const delayed = isAuth?setTimeout(()=>{
-      msg('첫 로그인은 보안 방식 전환으로 시간이 더 걸릴 수 있습니다. 다시 누르지 말고 인증 결과를 확인해 주세요.',false);
+      msg('로그인 요청을 처리하고 있습니다. 잠시만 기다려 주세요.',false);
     },10000):null;
     count += 1;
     try {
@@ -71,7 +71,7 @@
         trackerVersion = data.value.tracker===66?66:0;
         bridgeVerified = true;
       }
-      if (count === 1) msg('운영 시스템에 연결되었습니다.', false);
+      if (count === 1 || isAuth || name==='staffCurrentUser') msg('운영 시스템에 연결되었습니다.', false);
       return data.value;
     } catch (err) {
       const raw = err && err.message || '';
@@ -80,7 +80,10 @@
         : (/Failed to fetch|NetworkError|CORS/i.test(raw)
           ? '운영 시스템과 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'
           : String(raw || '운영 시스템에 연결하지 못했습니다.'));
-      msg(detail, true);
+      // Keep authentication and business errors in their own form, never
+      // leave them behind in the connection indicator for the next user.
+      if(name==='bridgeHealth'||!bridgeVerified||err?.name==='AbortError'||/Failed to fetch|NetworkError|CORS|HTTP /i.test(raw))msg(detail,true);
+      else if(isAuth)msg('운영 시스템에 연결되었습니다.',false);
       throw new Error(detail);
     } finally {
       clearTimeout(timer);

@@ -9,7 +9,8 @@
  const money=M.won;
  const scalar=['startMonth','months','weeks','termTotal','payment','vatMode','vatIncluded','refundPct','cardPct','materialExtra','consumable','prepPerClass','fixedCash','fixedVatCredit','depreciation','otherCashOut','openingCash'];
  const stringKeys=new Set(['startMonth','payment','vatMode','vatIncluded']);
- const rpc=(name,...args)=>window.BW27Bridge.request(name,args);
+ const session=window.BW70Session;
+  const rpc=(name,...args)=>session?session.request(name,...args):window.BW27Bridge.request(name,args);
  function msg(id,value,error=false){const el=$(id);el.textContent=value;el.dataset.error=error?'1':'0';}
  function numeric(el){return el.value.trim()===''?NaN:Number(el.value);}
  function element(tag,klass,text){
@@ -207,14 +208,19 @@
  $('bw56CSV').addEventListener('click',csv);
  async function start(){
    try{token=sessionStorage.getItem('bw17_staff_session')||'';}catch(_){}
-   if(!token){msg('bw56Access','직원 홈에서 원장 계정으로 로그인한 뒤 이용해 주세요.');return;}
+   if(!token){msg('bw56Access','직원 홈에서 원장 계정으로 로그인한 뒤 이용해 주세요.');session?.loginLink($('bw56Access'));return;}
    try{
      const user=await rpc('staffCurrentUser',token);
      if(user?.role!=='owner'||user.mustChange||user.permissions?.read?.finance===false){msg('bw56Access','원장 계정으로 로그인해야 이용할 수 있습니다.',true);return;}
+     session?.start({token,user,replace:next=>{token=next;},leave:message=>{
+       token='';allowed=false;window.BW57Workspace?.clearUser();
+       $('bw56Workspace').hidden=true;
+       const box=$('bw56Access');box.hidden=false;box.textContent=message;session.loginLink(box);
+     }});
      allowed=true;$('bw56Workspace').hidden=false;$('bw56Access').hidden=true;
      window.BW57Workspace?.setUser(user);window.BW57Workspace?.setGuard(()=>busy?'계획 저장 또는 조회 중입니다. 이동할까요?':dirty||pending?'저장하지 않은 운영계획이 있습니다. 이동할까요?':'');
      fill(copy(M.DEFAULTS));await reload(true);
-   }catch(e){msg('bw56Access','직원 로그인 상태를 확인하지 못했습니다. 직원 홈에서 다시 로그인해 주세요.',true);}
+   }catch(e){msg('bw56Access','직원 로그인 상태를 확인하지 못했습니다. 직원 홈에서 다시 로그인해 주세요.',true);session?.loginLink($('bw56Access'),e);}
  }
  start();
 })();

@@ -64,14 +64,28 @@
       onSlow:(name,ms)=>{if(ms>5000)console.info('[Bridge Wonder] delayed '+name+' ('+ms+'ms)');}
     });
     function bw24ClearCache(){bw25Accel?.invalidate();}
+    const staffSession=window.BW70Session;
     function call(name,...args){
-      const token=state.token,nav=state.navigationSeq;
-      const result=bw25Accel?bw25Accel.request(name,args,{session:token,nav}):
-        new Promise((resolve,reject)=>{try{
-          google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(new Error(e?.message||String(e))))[name](...args);
-        }catch(e){reject(e);}});
-      return result.then(value=>{if(token!==state.token||nav!==state.navigationSeq)throw Error('BW24_STALE_VIEW');return value;});
+      const nav=state.navigationSeq;
+      const guarded=!!(staffSession&&state.user&&state.token&&args[0]===state.token);
+      const send=token=>{
+        if(nav!==state.navigationSeq||token!==state.token)return Promise.reject(Error('BW24_STALE_VIEW'));
+        if(guarded)args[0]=token;
+        const result=bw25Accel?bw25Accel.request(name,args,{session:token,nav}):
+          new Promise((resolve,reject)=>{try{
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(new Error(e?.message||String(e))))[name](...args);
+          }catch(e){reject(e);}});
+        return result.then(value=>{
+          if(token!==state.token||nav!==state.navigationSeq)throw Error('BW24_STALE_VIEW');
+          return value;
+        });
+      };
+      return guarded?staffSession.run(state.token,!!bw25Accel?.isRead(name),send):send(state.token);
     }
+    // A mounted editor can outlive a token. It may use a replacement only
+    // during its own navigation. Leaving the page or logging out invalidates it.
+    const viewCall=nav=>(name,_oldToken,...rest)=>nav===state.navigationSeq&&state.user
+      ?call(name,state.token,...rest):Promise.reject(Error('BW24_STALE_VIEW'));
     window.BW30Accounts?.configure({state,call,logout,toast});
     window.BW31UX?.configure({state,MENU,can:bw24Can,navigate:showPage});
     window.BW33Enterprise?.configure({state,MENU,can:bw24Can,navigate:showPage,toast,register:()=>showPage('students',false,{view:5})});
@@ -83,14 +97,26 @@
         else if(bw25DisabledSnapshot.has(el)){el.disabled=bw25DisabledSnapshot.get(el);bw25DisabledSnapshot.delete(el);}
       });
     }
-    function loginError(err){const text=String(err?.message||err||'처리 중 문제가 발생했습니다.');$('loginFeedback').textContent=text;}
+    function loginNotice(text,error=false){
+      const message=$('loginFeedback');
+      message.dataset.tone=error?'error':'info';
+      message.textContent=text;
+    }
+    function loginError(err){loginNotice(String(err?.message||err||'처리 중 문제가 발생했습니다.'),true);}
+    function loginPending(label){
+      const form=$('passwordLoginForm');
+      setBusy(form,!!label);
+      form.setAttribute('aria-busy',String(!!label));
+      form.querySelector('button[type="submit"]').textContent=label||'로그인';
+      $('bw23FirstTime').disabled=$('bw23Reset').disabled=!!label;
+    }
     // BW23: password by default. OTP only during initial setup and explicit recovery.
     let bw23EnrollMode='setup';
     function bw23ShowPassword(message=''){
       $('loginStepPassword').hidden=false;
       $('loginStepEmail').hidden=true;
       $('loginStepOtp').hidden=true;
-      $('loginFeedback').textContent=message;
+      loginNotice(message);
     }
     function bw23ShowEnrollment(mode){
       bw23EnrollMode=mode;
@@ -106,8 +132,9 @@
     $('passwordLoginForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget;
       if($('passwordInput').disabled||state.user)return;
-      setBusy(form,true);
-      $('loginFeedback').textContent='로그인 정보를 확인하고 있습니다…';
+      loginPending('로그인 중…');
+      loginNotice('로그인 정보를 확인하고 있습니다.');
+      const progress=setTimeout(()=>{if(!state.user)loginNotice('연결에 시간이 걸리고 있어요. 다시 누르지 않아도 됩니다.');},6000);
       try{
         const authStarted=performance.now();
         const email=$('passwordEmail').value.trim(),password=$('passwordInput').value;
@@ -122,15 +149,22 @@
           nativeKdfMs,googleAuthMs:Math.max(0,Math.round(performance.now()-serverStarted)),
           totalMs:Math.max(0,Math.round(performance.now()-authStarted))
         });
+        if(!r?.token||!r.user?.email||!ROLE_NAMES[r.user.role])throw Error('로그인 응답을 확인해 주세요.');
         state.token=r.token;state.user=r.user;
         $('passwordInput').value='';
         try{sessionStorage.setItem('bw17_staff_session',state.token);}catch(_){}
-        $('loginFeedback').textContent='';await startApp();
-      }catch(err){loginError(err);}finally{setBusy(form,false);}
+        loginNotice('');await startApp(r);
+      }catch(err){
+        loginError(err);
+        if(!state.user){$('passwordInput').value='';}
+      }finally{
+        clearTimeout(progress);loginPending('');
+        if(!state.user&&state.token==='')$('passwordInput').focus();
+      }
     });
     $('emailForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget;setBusy(form,true);
-      $('loginFeedback').textContent='인증번호를 보내고 있습니다.';
+      loginNotice('인증번호를 보내고 있습니다.');
       try{
         const email=$('loginEmail').value.trim();
         const result=await call('staff23PasswordStartEnrollment',email);
@@ -142,7 +176,7 @@
     });
     $('otpForm').addEventListener('submit',async e=>{
       e.preventDefault();const form=e.currentTarget;setBusy(form,true);
-      $('loginFeedback').textContent='인증번호와 새 비밀번호를 확인하고 있습니다…';
+      loginNotice('인증번호와 새 비밀번호를 확인하고 있습니다…');
       try{
         const pw=$('bw23NewPass').value;
         if(pw!==$('bw23ConfirmPass').value)throw Error('새 비밀번호가 일치하지 않습니다.');
@@ -156,19 +190,50 @@
       }catch(err){loginError(err);}finally{setBusy(form,false);}
     });
     $('backToEmail').addEventListener('click',()=>bw23ShowPassword(''));
-    async function logout(){
+    async function logout(message='로그아웃했습니다.',revoked=false){
+      staffSession?.clear();
+      document.querySelectorAll('.bw30-shade').forEach(el=>el.remove());
+      for(const id of ['passwordEmail','loginEmail','loginOtp','bw23NewPass','bw23ConfirmPass','bw33SearchInput']){
+        if($(id))$(id).value='';
+      }
+      $('sentTo').textContent='';$('roleBadge').textContent='직원';
       const token=state.token;state.token='';state.user=null;restoredStudentTable=null;window.BW61Operations?.clear();window.BW57Workspace?.clearUser();bw37QueuedInquiry='';state.navigationSeq++;bw25Accel?.clear();window.BWPayroll?.dispose();$('pageBody').replaceChildren();for(const key of ['classes','templates','inquiries','registrations','roster','staff','attendance'])state[key]=[];
       try{sessionStorage.removeItem('bw17_staff_session');}catch(_){}
       $('workspace').hidden=true;$('loginScreen').hidden=false;
-      $('passwordInput').value='';bw23ShowPassword('로그아웃했습니다.');
+      $('passwordInput').value='';bw23ShowPassword(message);loginPending('');$('passwordEmail').focus();
       $('staffName').textContent=$('staffEmail').textContent='';
       $('toast').style.display='none';$('toast').textContent='';
-      if(token)call('staffLogout',token).catch(()=>{});
+      if(token&&!revoked)call('staffLogout',token).catch(()=>{});
     }
     const bw57Logout=()=>{if(window.BW57Workspace?.confirmLeave()!==false)return logout();};
     $('logoutBtn').onclick=bw57Logout;$('logoutMobile').onclick=bw57Logout;
     let restoredStudentTable=null;
-    async function startApp(){if(!state.user){try{state.user=await call('staffCurrentUser',state.token);}catch(e){await logout();return;}}$('loginScreen').hidden=true;$('workspace').hidden=false;$('staffName').textContent=state.user.name||'선생님';$('staffEmail').textContent=state.user.email||'';$('roleBadge').textContent=ROLE_NAMES[state.user.role]||'직원';renderNav();window.BW31UX?.decorateNav();window.BW33Enterprise?.sync();if(state.user.mustChange){if(!window.BW30Accounts)throw Error('비밀번호 변경 화면을 불러오지 못했습니다.');window.BW30Accounts.openChange(true);return;}window.BW57Workspace?.setUser({...state.user,permissions:{read:Object.fromEntries(MENU.map(m=>[m[0],bw24Can(m[0])]))}});await showPage(bw24Can(bw50FromURL())?bw50FromURL():'home',true);bw29WarmOwnerPayrollAssets();}
+    async function startApp(login){
+      if(!state.user){try{state.user=await call('staffCurrentUser',state.token);}catch(e){await logout();return;}}
+      if(!state.user||!ROLE_NAMES[state.user.role])return logout('로그인 정보를 다시 확인해 주세요.');
+      staffSession?.start({
+        user:state.user,token:state.token,fresh:!!login,minutes:login?.expiresInMinutes,
+        replace:(token,user)=>{
+          state.token=token;state.user=user;bw25Accel?.setSession(token);
+          $('staffName').textContent=user.name||'선생님';
+        },
+        leave:message=>logout(message,true)
+      });
+      if(!state.user)return;
+      if(!state.user.mustChange&&!staffSession?.locked()&&staffSession?.redirectAfterLogin())return;
+      $('loginScreen').hidden=true;$('workspace').hidden=false;
+      $('staffName').textContent=state.user.name||'선생님';
+      $('staffEmail').textContent=state.user.email||'';
+      $('roleBadge').textContent=ROLE_NAMES[state.user.role]||'직원';
+      renderNav();window.BW31UX?.decorateNav();window.BW33Enterprise?.sync();
+      if(state.user.mustChange){
+        if(!window.BW30Accounts)throw Error('비밀번호 변경 화면을 불러오지 못했습니다.');
+        window.BW30Accounts.openChange(true);return;
+      }
+      window.BW57Workspace?.setUser({...state.user,permissions:{read:Object.fromEntries(MENU.map(m=>[m[0],bw24Can(m[0])]))}});
+      await showPage(bw24Can(bw50FromURL())?bw50FromURL():'home',true);
+      bw29WarmOwnerPayrollAssets();
+    }
     // Keep view IDs only. The tracker owns the student's unsaved-change prompt.
     document.addEventListener('click',e=>{
       const link=e.target.closest?.('a[href]');
@@ -187,6 +252,7 @@
     });
     window.addEventListener('popstate',()=>{
       if(!state.user||state.user.mustChange)return;
+      if(staffSession?.locked()){bw50SyncURL(state.page,true);return;}
       const page=bw50FromURL();
       if(page!==state.page||(page==='students'&&state.studentTab!==tabNames[readTab()]))showPage(bw24Can(page)?page:'home',true);
     });
@@ -266,7 +332,7 @@
     function renderHome(){
       const epoch=++bw282HomeEpoch;
       const nav=state.navigationSeq,token=state.token;
-      const isCurrent=()=>state.page==='home'&&nav===state.navigationSeq&&token===state.token&&epoch===bw282HomeEpoch;
+      const isCurrent=()=>state.page==='home'&&nav===state.navigationSeq&&!!state.user&&epoch===bw282HomeEpoch;
       const visible=MENU.filter(x=>bw24Can(x[0]));
       const links=window.BW57Workspace?.links?.()||[];
       const streams=Object.entries(BW50_AREAS).map(([key,pages])=>{
@@ -541,7 +607,7 @@
       panel('담당 클래스의 아이들','담당 클래스로 배정된 아이만 확인할 수 있습니다.',table(['수업반','아이 이름','생년월','과정','보호자 연락'],state.roster.map(s=>`<tr><td>${h(s.classId)}</td><td><b>${h(s.child)}</b></td><td>${h(s.birth)}</td><td>${h(s.course)}</td><td>${s.phone?`<div>${h(s.guardian)}</div><a href="tel:${h(s.phone)}">${h(s.phone)}</a>`:'<span class="muted">권한 제한</span>'}</td></tr>`)))+
       `<p class="footnote">건강 관련 정보와 서명 계약서는 별도로 보관됩니다. 이전에 접수한 학생은 반 배정 여부를 확인해 주세요.</p>`;
     }
-    function bw61Env(page){const nav=state.navigationSeq,token=state.token;return {root:$('pageBody'),classes:state.classes,write:bw24Can(page,'write'),can:p=>bw24Can(p),navigate:showPage,active:()=>state.page===page&&state.navigationSeq===nav&&state.token===token&&!!state.user,request:(name,params)=>call(name,token,params)};}
+    function bw61Env(page){const nav=state.navigationSeq;return {root:$('pageBody'),classes:state.classes,write:bw24Can(page,'write'),can:p=>bw24Can(p),navigate:showPage,active:()=>state.page===page&&state.navigationSeq===nav&&!!state.user,request:(name,params)=>viewCall(nav)(name,state.token,params)};}
     async function renderAttendance(){await getClasses();if(state.page!=='attendance')return;if(window.BW61Operations){window.BW61Operations.renderRegister('attendance',bw61Env('attendance'));return;}const today=(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})();
       $('pageBody').innerHTML=head('출결 관리','담당 수업반을 선택해 아이들의 출석 여부를 기록하세요.')+
       panel('수업 선택','수강 확정된 학생만 조회됩니다.',`<div class="fields"><div class="form-item"><label for="attendanceClass">수업반</label><select id="attendanceClass"><option value="">반을 선택해 주세요</option>${state.classes.map(x=>`<option value="${h(x.id)}">${h(x.id)} · ${h(x.day)} ${h(x.time)}</option>`).join('')}</select></div><div class="form-item"><label for="attendanceDate">수업일</label><input id="attendanceDate" type="date" value="${today}"></div></div><div class="spaced"><button id="loadAttendance" class="btn btn-outline">출결 조회</button></div>`)+panel('출결 목록','아이의 출결만 기록합니다. 건강·민감정보는 이 메모에 입력하지 마세요.',`<div id="attendanceRows" class="empty">수업반과 날짜를 선택해 주세요.</div>`);
@@ -665,9 +731,9 @@
       // Separate refund deadline ledger. Existing tuition transactions stay intact.
       const navigation=state.navigationSeq,token=state.token;
       bw32LoadModule().then(()=>{
-        if(navigation!==state.navigationSeq||token!==state.token||state.page!=='tuition')return;
+        if(navigation!==state.navigationSeq||!state.user||state.page!=='tuition')return;
         window.BW32Compliance?.appendRefunds($('pageBody'),{
-          token,call,isCurrent:()=>state.page==='tuition'&&navigation===state.navigationSeq&&token===state.token,
+          token,call:viewCall(navigation),isCurrent:()=>state.page==='tuition'&&navigation===state.navigationSeq,
           toast
         },d.students||[]);
       }).catch(err=>{console.info('[Bridge Wonder] refund register unavailable:',String(err?.message||err));});
@@ -788,11 +854,12 @@
       bindHistory();await loadSources();
     }
 
-    (async()=>{
+    async function restoreLogin(){
+      if(state.user||$('passwordInput').disabled)return;
       try{state.token=sessionStorage.getItem('bw17_staff_session')||''}catch(_){}
       if(!state.token)return;
-      const form=$('passwordLoginForm');
-      setBusy(form,true);$('loginFeedback').textContent='이전 로그인 상태를 확인하고 있습니다…';
+      loginPending('접속 확인 중…');
+      loginNotice('이전 로그인 상태를 확인하고 있습니다.');
       try{
         const tableRoute=bw50FromURL()==='students'&&![2,5].includes(readTab());
         try{state.user=await call('staffCurrentUser',state.token,...(tableRoute?['students']:[]))}
@@ -804,13 +871,24 @@
           restoredStudentTable=state.user.studentTable;
           delete state.user.studentTable;
         }
-        $('loginFeedback').textContent='';await startApp();
+        loginNotice('');await startApp();
       }catch(err){
+        const reason=staffSession?.code(err);
         state.user=null;state.token='';
-        try{sessionStorage.removeItem('bw17_staff_session')}catch(_){}
-        $('loginFeedback').textContent='이전 접속을 확인하지 못했습니다. 다시 로그인해 주세요.';
-      }finally{setBusy(form,false)}
-    })();
+        if(reason||!staffSession){
+          staffSession?.clear();
+          try{sessionStorage.removeItem('bw17_staff_session')}catch(_){}
+          loginNotice(reason==='account'?'계정 정보나 권한이 바뀌었습니다. 다시 로그인해 주세요.':
+            '이전 로그인 시간이 만료됐습니다. 다시 로그인하면 선택한 업무가 열립니다.',true);
+        }else{
+          loginNotice('이전 접속을 확인하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.',true);
+          const retry=document.createElement('button');
+          retry.type='button';retry.id='bw70Retry';retry.textContent='다시 연결';retry.onclick=restoreLogin;
+          $('loginFeedback').appendChild(retry);
+        }
+      }finally{loginPending('')}
+    }
+    restoreLogin();
 /* V20: shared monthly theme, capacity/waitlist and teacher-managed makeup requests. */
 const bw20CanEdit=()=>['owner','director'].includes(state.user.role)&&bw24Can(state.page,'write');
 const bw20Fmt=x=>h(x===null||x===undefined?'—':String(x));
@@ -868,9 +946,9 @@ async function renderThemes(){
   if(window.BW45LessonPlans&&['owner','director','teacher'].includes(state.user?.role)){
     const routeToken=state.token,routeSeq=state.navigationSeq;
     window.BW45LessonPlans.mount({
-      root:$('pageBody'),token:routeToken,call,
+      root:$('pageBody'),token:routeToken,call:viewCall(routeSeq),
       canEdit:bw24Can('themes','write')&&['owner','director'].includes(state.user?.role),
-      isCurrent:()=>state.page==='themes'&&state.token===routeToken&&state.navigationSeq===routeSeq,
+      isCurrent:()=>state.page==='themes'&&state.navigationSeq===routeSeq,
       toast
     });
   }
@@ -879,12 +957,12 @@ const bw20PreviousRenderHome=renderHome;
 renderHome=function(){
   bw20PreviousRenderHome();
   if(state.page!=='home')return;
-  const nav=state.navigationSeq,token=state.token,epoch=bw282HomeEpoch;
+  const nav=state.navigationSeq,epoch=bw282HomeEpoch;
   // Prioritize the first selected task over the secondary dashboard summary.
   setTimeout(()=>{
-  if(state.page!=='home'||nav!==state.navigationSeq||token!==state.token||epoch!==bw282HomeEpoch)return;
-  call('staff20ActionCenter',token).then(r=>{
-    if(state.page!=='home'||nav!==state.navigationSeq||token!==state.token||epoch!==bw282HomeEpoch)return;
+  if(state.page!=='home'||nav!==state.navigationSeq||!state.user||epoch!==bw282HomeEpoch)return;
+  call('staff20ActionCenter',state.token).then(r=>{
+    if(state.page!=='home'||nav!==state.navigationSeq||!state.user||epoch!==bw282HomeEpoch)return;
     const pending=(r.items||[]).filter(x=>bw24Can(x.page)&&Number(x.count)>0);if(!pending.length)return;
     const host=document.createElement('section');host.className='panel';
     host.innerHTML='<h3>오늘 확인할 업무</h3><p class="panel-desc">개인정보를 표시하지 않고, 확인이 필요한 건수만 모았습니다.</p><div class="bw20-quick">'+pending.map(x=>`<button class="bw20-quick-card" data-bw20goto="${h(x.page)}"><strong>${h(x.count)}</strong><span>${h(x.label)}</span></button>`).join('')+'</div>';
@@ -935,10 +1013,10 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
  async function renderCompliance32(){
    const token=state.token,nav=state.navigationSeq;
    await bw32LoadModule();
-   if(token!==state.token||nav!==state.navigationSeq||state.page!=='compliance')return;
+   if(!state.user||nav!==state.navigationSeq||state.page!=='compliance')return;
    await window.BW32Compliance.render($('pageBody'),{
-     token,call,toast,navigate:showPage,
-     isCurrent:()=>token===state.token&&nav===state.navigationSeq&&state.page==='compliance'
+     token,call:viewCall(nav),toast,navigate:showPage,
+     isCurrent:()=>nav===state.navigationSeq&&state.page==='compliance'
    });
  }
  // V37 new pages are lazy-loaded to avoid impacting staff login.
@@ -972,7 +1050,7 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
  async function renderStudents37(studentView={}){
    const nav=state.navigationSeq,token=state.token;
    if(!canTrackStudents())await bw37LoadAssets();
-   if(nav!==state.navigationSeq||token!==state.token||state.page!=='students')return;
+   if(nav!==state.navigationSeq||!state.user||state.page!=='students')return;
    const prefillReceipt=bw37QueuedInquiry;
    const canTrack=state.user.role==='owner'||state.user.canContact===true;
    const render=(canTrack&&window.BW63Tracker?.mount)||window.BW37Academic.renderStudents;
@@ -982,30 +1060,30 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
      initialTable,
      edit:bw24Can('students','write'),inquiries:bw24Can('inquiries'),owner:state.user.role==='owner',
      expired:async()=>{await logout();toast('다시 로그인해 주세요.',true)},
-     token,call,toast,prefillReceipt,
+     token,call:viewCall(nav),toast,prefillReceipt,
      lead:bw24Can('inquiries')&&bw24Can('students','write')?studentView.lead:null,
      view:studentView.view,loadAcademic:bw37LoadAssets,
      direct:!canTrackStudents()&&studentView.view===5,
      focusId:studentView.focusId,promote:studentView.promote,
      openDB:(focusId,promote)=>showPage('students',false,{view:2,focusId,promote}),
      changeView:index=>{
-       if(nav!==state.navigationSeq||token!==state.token)return;
+       if(nav!==state.navigationSeq)return;
        state.studentTab=tabNames[index]||'';
        bw50SyncURL('students',true);
        $('topTitle').textContent=index===5?'학생 직접 등록':index===4?'주간 시간표':index===2?'정규생 DB':'학생 관리';
        window.BW33Enterprise?.sync();
      },
-     isCurrent:()=>nav===state.navigationSeq&&token===state.token&&state.page==='students'
+     isCurrent:()=>nav===state.navigationSeq&&state.page==='students'
    });
    if(prefillReceipt===bw37QueuedInquiry)bw37QueuedInquiry='';
  }
  async function renderExperiences37(){
    const nav=state.navigationSeq,token=state.token;
    await bw37LoadAssets();
-   if(nav!==state.navigationSeq||token!==state.token||state.page!=='experiences')return;
+   if(nav!==state.navigationSeq||!state.user||state.page!=='experiences')return;
    await window.BW37Academic.renderExperiences($('pageBody'),{
-     token,call,toast,
-     isCurrent:()=>nav===state.navigationSeq&&token===state.token&&state.page==='experiences'
+     token,call:viewCall(nav),toast,
+     isCurrent:()=>nav===state.navigationSeq&&state.page==='experiences'
    });
  }
 let bw26PayrollAssets=null;
@@ -1039,8 +1117,8 @@ async function renderPayroll(){
   const nav=state.navigationSeq,token=state.token,user=state.user;
   if(user?.role!=='owner')throw Error('급여관리는 원장 계정에서만 이용할 수 있습니다.');
   await bw26LoadPayroll();
-  if(nav!==state.navigationSeq||token!==state.token||state.page!=='payroll')return;
-  await window.BWPayroll.mount($('pageBody'),{token,user,call,isCurrent:()=>nav===state.navigationSeq&&token===state.token&&state.page==='payroll'&&state.user?.role==='owner'});
+  if(nav!==state.navigationSeq||!state.user||state.page!=='payroll')return;
+  await window.BWPayroll.mount($('pageBody'),{token,user,call:viewCall(nav),isCurrent:()=>nav===state.navigationSeq&&state.page==='payroll'&&state.user?.role==='owner'});
 }
 
  // V49: owner-only finance UI; assets are loaded only when the finance page opens.
@@ -1076,9 +1154,9 @@ async function renderPayroll(){
    const token=state.token,nav=state.navigationSeq,user=state.user;
    if(user?.role!=='owner'||!bw24Can('finance'))throw Error('운영 손익은 원장 계정에서만 이용할 수 있습니다.');
    await bw49LoadAssets();
-   if(token!==state.token||nav!==state.navigationSeq||state.page!=='finance')return;
+   if(!state.user||nav!==state.navigationSeq||state.page!=='finance')return;
    await window.BW49FinanceUI.mount($('pageBody'),{
-     token,user,call,navigation:nav,
-     isCurrent:()=>state.page==='finance'&&state.token===token&&state.navigationSeq===nav&&state.user?.role==='owner'
+     token,user,call:viewCall(nav),navigation:nav,
+     isCurrent:()=>state.page==='finance'&&state.navigationSeq===nav&&state.user?.role==='owner'
    });
  }

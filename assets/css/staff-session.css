@@ -1,0 +1,72 @@
+/* Staff account controls. Keep the original page mounted under the modal. */
+#bw70Panel,#bw70Panel *,#bw70Warn,#bw70Warn *,#bw70Account,#bw70Flash{box-sizing:border-box}
+#bw70Panel [hidden],#bw70Warn[hidden],#bw70Flash[hidden],#bw70Panel:not([open]),
+#workspace.bw33-ready .topbar .bw70-enabled #roleBadge,
+#workspace.bw33-ready .topbar .bw70-enabled .bw30-account-btn{display:none!important}
+#bw70Panel,#bw70Warn,#bw70Flash,#bw70Account{font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;letter-spacing:-.02em}
+#bw70Panel button,#bw70Warn button,#bw70Account{cursor:pointer;font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;margin:0;box-shadow:none;line-height:1.35}
+#bw70Panel button:disabled{opacity:.64;cursor:wait}
+#bw70Panel :focus-visible,#bw70Account:focus-visible,#bw70Warn button:focus-visible{outline:3px solid #6d9f88;outline-offset:3px}
+#bw70Account{display:inline-flex;gap:7px;align-items:center;justify-content:center;padding:6px 11px;min-height:36px;font-size:12px;font-weight:650;border-radius:11px;border:1px solid #ccdfd3;background:#f4faf5;color:#265542;white-space:nowrap;transition:background .18s}
+#bw70Account:hover{background:#e8f4eb}
+#bw70Account b{font-weight:700;font-variant-numeric:tabular-nums;padding-left:8px;border-left:1px solid #c6dace}
+#bw70Account[data-soon=true]{background:#fff2de;border-color:#efd2ac;color:#914516}
+#bw70Account[data-soon=true] b{border-color:#efc99f}
+#bw70Panel[open]{position:fixed;inset:0;margin:auto;z-index:2147483646;width:min(406px,calc(100vw - 32px));height:fit-content;max-width:none;max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;border:1px solid #dde8df;border-radius:24px;background:#fffefa;box-shadow:0 18px 70px #132d2530;padding:26px;color:#253e34;font-size:14px;line-height:1.6;text-align:left;animation:bw70-in .18s ease-out}
+#bw70Panel::backdrop{background:#142f2866;backdrop-filter:blur(3px)}
+html.bw70-locked{overflow:hidden!important;background:#eef4ec}
+html.bw70-locked body{background:#eef4ec!important}
+html.bw70-locked body>:not(#bw70Panel),html.bw70-locked body>:not(#bw70Panel) *{visibility:hidden!important;pointer-events:none!important}
+html.bw70-locked #bw70Panel::backdrop{background:radial-gradient(ellipse at 7% 12%,#e2efe2,transparent 60%),linear-gradient(140deg,#f8faf6,#f9f5ef 68%,#f0ebf6);backdrop-filter:none}
+#bw70Panel .bw70-head,#bw70Panel #bw70Expiry,#bw70Panel .bw70-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#bw70Panel .bw70-brand{font-size:11px;font-weight:780;letter-spacing:.14em;color:#477357;display:flex;align-items:center;gap:8px}
+#bw70Panel .bw70-brand::before{content:"";width:9px;height:9px;background:#639d78;border-radius:50%;box-shadow:0 0 0 4px #e8f3e8;margin:0 3px}
+#bw70Panel #bw70Close,#bw70Warn #bw70Later{border-radius:50%;font-size:23px;font-weight:400;line-height:1;padding:0;width:34px;height:34px;color:#476859}
+#bw70Panel #bw70Close{margin:-7px -5px -7px 0}
+#bw70Panel #bw70Close:hover,#bw70Warn #bw70Later:hover{background:#e3ede5}
+#bw70Panel #bw70Title{margin:17px 0 6px;font-size:23px;font-weight:750;line-height:1.34;letter-spacing:-.045em;color:#203f32}
+#bw70Panel #bw70Desc{margin:0;color:#52685f;font-size:14px;line-height:1.6}
+#bw70Detail{padding:13px 16px;border-radius:15px;background:#eff5ee;margin:17px 0;overflow-wrap:anywhere}
+#bw70User{color:#2b513c;font-size:14px;font-weight:720}
+#bw70Email{color:#4a6255;font-size:13px;word-break:break-all}
+#bw70Expiry{font-size:13px;margin-top:10px;padding-top:10px;border-top:1px solid #d6e4d7;flex-wrap:wrap}
+#bw70Form{margin:0;display:block}
+#bw70Form label{font-size:13px;font-weight:670;line-height:1.45;display:block;color:#2b453a;margin-bottom:6px}
+#bw70Panel .bw70-password{position:relative}
+#bw70Panel #bw70Password{display:block;background:white;margin:0;width:100%;min-height:48px;font:inherit;font-size:16px;border:1px solid #cbd9d1;border-radius:13px;padding:10px 68px 10px 13px;color:#253e34;box-shadow:none}
+#bw70Panel #bw70Password:focus{outline:3px solid #deeee2;outline-offset:0;border-color:#538668}
+#bw70Panel #bw70See{font-size:13px;position:absolute;right:4px;top:4px;min-width:46px;height:40px;color:#345c49;border-radius:9px;padding:0 10px;font-weight:650}
+#bw70Feedback{color:#9c402a;font-size:13px;margin:10px 0 0;line-height:1.55}
+#bw70Feedback:empty{display:none}
+#bw70Form[aria-busy=true] #bw70Feedback{color:#38614a}
+#bw70Panel #bw70Submit,#bw70Warn #bw70Extend{font-size:15px;font-weight:680;background:#23563f;color:white;padding:12px 15px;border-radius:13px;min-height:47px}
+#bw70Panel #bw70Submit{width:100%;margin-top:16px}
+#bw70Panel #bw70Submit:hover,#bw70Warn #bw70Extend:hover{background:#173f2d}
+#bw70Panel .bw70-actions{margin:11px 0 -8px;justify-content:center}
+#bw70Panel .bw70-actions button{padding:8px 10px;font-size:13px;font-weight:600;color:#466256;min-height:38px}
+#bw70Panel .bw70-actions button:hover{text-decoration:underline}
+#bw70Warn,#bw70Flash{position:fixed;top:auto;left:auto;right:18px;bottom:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 36px);margin:0;z-index:2147483645;border-radius:17px;font-size:14px;line-height:1.55;box-shadow:0 5px 30px #18382524;animation:bw70-in .2s ease-out}
+#bw70Warn{display:flex;align-items:center;gap:12px;padding:15px 10px 15px 18px;color:#244334;background:#fffefa;border:1px solid #cfdfd0}
+#bw70Warn span{display:block;color:#596e60;font-size:12px}
+#bw70Warn #bw70Extend{font-size:13px;padding:9px 12px;min-height:40px;flex-shrink:0}
+#bw70Flash{background:#214c39;color:white;padding:13px 18px}
+a.bw70-link,#bw70Retry{display:inline-block;margin-left:8px;padding:5px 10px;border:1px solid #b3cdbb;border-radius:8px;font:inherit;color:#214c39;background:#fff;cursor:pointer;text-decoration:none}
+#loginScreen #loginFeedback:not(:empty){border-radius:12px;padding:11px 14px;font-size:13px;color:#315a46;background:#eef6ed;line-height:1.55}
+#loginScreen #loginFeedback[data-tone=error]:not(:empty){background:#fff0eb;color:#943d2b}
+#loginScreen #passwordLoginForm[aria-busy=true] button[type=submit]::before,#bw70Form[aria-busy=true] #bw70Submit::before{content:"";display:inline-block;width:13px;height:13px;border:2px solid #ffffff65;border-top-color:#fff;border-radius:50%;margin-right:9px;vertical-align:-2px;animation:bw70-turn .8s linear infinite}
+@keyframes bw70-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes bw70-turn{to{transform:rotate(360deg)}}
+@media(max-width:720px){
+  #bw70Account{min-height:38px;padding:6px 9px;gap:5px}
+  #bw70Account span{display:none}
+  #bw70Account b{padding:0;border:0}
+  #workspace.bw33-ready .topbar .row.bw70-enabled{flex-wrap:nowrap;gap:6px}
+  #bw70Warn,#bw70Flash{right:10px;bottom:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 20px)}
+  #bw70Warn{gap:7px;padding:11px 6px 11px 12px;font-size:13px}
+  #bw70Warn #bw70Extend{padding-inline:9px}
+  #bw70Panel[open]{padding:22px;border-radius:21px}
+  #bw70Panel #bw70Title{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){
+  #bw70Panel[open],#bw70Warn,#bw70Flash,#bw70Account,#loginScreen #passwordLoginForm[aria-busy=true] button[type=submit]::before,#bw70Form[aria-busy=true] #bw70Submit::before{animation:none;transition:none}
+}
