@@ -175,6 +175,38 @@ async function openPage(url,role='owner',access={},backend=null) {
  try{assert(!immediate.$('[data-view="5"],[data-direct-link],#bw37StudentForm'));immediate.verify('read-only deep link')}
  finally{immediate.close()}
  console.log('PASS direct registration, DB readback, offline tracker, double click, duplicate and write permissions');
+ const quick=await openPage(route,'owner',{},{
+   staff37ListStudents:db.staff37ListStudents,
+   staff66Enroll:(_,p,row)=>{
+     assert.equal(p.status,'재원');assert.equal(p.inquiryReceipt,'');assert.equal(p.id,'');
+     assert.deepEqual(p.classIds,['BW-TUE']);assert.equal(p.weekly,'주 1회');
+     assert.equal(row.row,0);assert.equal(row.rev,'');assert.equal(row.v[2],p.joined);
+     assert.equal(row.contacts[1],'@sample2');assert.equal(row.contacts[2],'https://example.test');
+     const id='BW-S-000000000002';
+     registered.push({...p,id,revision:1,source:'직접 등록'});
+     row.contacts[7]=id;row.row=7;row.rev='new';
+     return {ok:true,id,revision:1,tracker:{records:[row],sources,savedRow:7}};
+   }
+ });
+ try{
+   const {click,$,requests}=quick;
+   await click('[data-status="재원"]');
+   $('#bw37Child').value='가상학생2';$('#bw37Guardian').value='보호자';$('#bw37Phone').value='01000000002';
+   $('#bw37Birth').value='2024-01-01';$('#bw37Class1').value='BW-TUE';$('#bw37Relation').value='모';
+   $('#bw37Verified').value='2026-12-21';
+   const submit='#bw37StudentForm [type=submit]';
+   await click(submit);assert.match($('#bw37StudentFeedback').textContent,/증빙/);
+   assert(!requests.includes('staff66Enroll'));
+   $('#bw37Evidence').value='가상 확인서';
+   $('[name=channel1]').value='@sample2';$('[name=channel2]').value='example.test';
+   await click(submit);
+   assert.match($('#t68Result').textContent,/정규 등록 완료/);
+   assert.match($('#t68Check').textContent,/다시 확인했습니다/);
+   assert.equal(requests.filter(k=>k==='staff66Enroll').length,1);
+   await click('#t68Another');assert.equal($('#bw37Child').value,'');
+   quick.verify('regular direct registration');
+   console.log('PASS immediate regular enrollment, class, guardian proof and linked channels without prior inquiry');
+ }finally{quick.close()}
  const enroll=await openPage('');
  try{
    const {click,w,d,$,requests}=enroll;
