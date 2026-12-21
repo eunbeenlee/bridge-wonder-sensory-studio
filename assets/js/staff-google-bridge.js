@@ -27,6 +27,7 @@
   let count = 0;
   // V29 diagnostics track only method names and elapsed time, never arguments or tokens.
   let transportHistory = [];
+  let accessTiming = null;
   let bridgeVerified = false;
   let healthPromise = null,trackerVersion = 0;
   function checkHealth(force=false) {
@@ -39,7 +40,9 @@
   }
   async function request(name, args) {
     // Never send credentials, student data or payroll before the server identity is verified.
+    const queuedAt=Date.now();
     if (name !== 'bridgeHealth' && !bridgeVerified) await checkHealth();
+    const connectionMs=Math.max(0,Date.now()-queuedAt);
     if (!Array.isArray(args)) throw Error('요청 형식 오류');
     const body = JSON.stringify({protocol:PROTOCOL,method:name,args});
     if (body.length > 350000) throw Error('요청이 너무 큽니다. 입력 데이터를 확인해 주세요.');
@@ -72,6 +75,9 @@
         bridgeVerified = true;
       }
       if (count === 1 || isAuth || name==='staffCurrentUser') msg('운영 시스템에 연결되었습니다.', false);
+      if(name==='staffCurrentUser'||name==='staff23PasswordLogin'){
+        accessTiming=Object.freeze({method:name,connectionMs,responseMs:Math.max(0,Date.now()-started)});
+      }
       return data.value;
     } catch (err) {
       const raw = err && err.message || '';
@@ -118,6 +124,7 @@
     request,checkHealth,version:'29.0.0',mode:'github-standalone-google-api',
     metrics:()=>Object.freeze({
       calls:count,
+      accessTiming,
       last:transportHistory.slice(-15).map(x=>({...x})),
       slow:transportHistory.filter(x=>x.elapsedMs>=3000).length
     })

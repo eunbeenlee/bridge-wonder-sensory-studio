@@ -74,7 +74,8 @@ function renderRegister(page,env){
  const panel=node('section','panel bw61-register'),fields=node('div','bw61-fields'),classLabel=node('label','','수업반'),dateLabel=node('label','','수업일'),classSelect=node('select'),dateInput=node('input');
  classSelect.setAttribute('aria-label','수업반');dateInput.type='date';dateInput.setAttribute('aria-label','수업일');dateInput.value=validDate(context.date)?context.date:dateKST();classSelect.append(new Option('반 선택',''));
  for(const c of env.classes||[]){if(c?.id)classSelect.append(new Option(String(c.id)+' · '+String(c.day||'')+' '+String(c.time||''),String(c.id)))}
- if(Array.from(classSelect.options).some(o=>o.value===context.classId))classSelect.value=context.classId;
+ if(context.classId&&Array.from(classSelect.options).some(o=>o.value===context.classId))classSelect.value=context.classId;
+ else if(isAtt&&!context.classId&&classSelect.options.length===2)classSelect.selectedIndex=1;
  classLabel.append(classSelect);dateLabel.append(dateInput);fields.append(classLabel,dateLabel);
  const actions=node('div','bw61-actions'),feedback=node('p','bw61-feedback'),stats=node('div','bw61-stats'),list=node('div','bw61-records');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');
  let records=[],busy=false,loaded=null,seq=0,selection={classId:classSelect.value,date:dateInput.value};
@@ -100,11 +101,43 @@ function renderRegister(page,env){
  function build(item){const row=node('article','bw61-record'),name=node('strong','bw61-record-name',String(item.child||'이름 확인 필요'));row.append(name);const controls={},baseline={};for(const [key,label,options] of columns){const holder=node('label','',label),value=norm(item,key);let input;if(options){input=node('select');if(!options.includes(value))input.append(new Option('기존 값 확인 필요',value));for(const v of options)input.append(new Option(v,v))}else{input=node('input');input.type='text';input.maxLength=140;input.placeholder='일정 관련 메모만 입력'}input.value=value;input.setAttribute('aria-label',String(item.child||'수강생')+' '+label);controls[key]=input;baseline[key]=value;holder.append(input);row.append(holder)}
  const state=node('span','bw61-record-state','변경 없음');row.append(state);const record={item,controls,baseline,row,state};for(const input of Object.values(controls))input.addEventListener('input',()=>{state.dataset.error='false';sync()});return record}
  async function load(){if(busy||!env.active())return;const next=getSelection();if(!next.classId||!validDate(next.date)){message('수업반과 날짜를 선택해 주세요.',true);return}if(pending().length&&!window.confirm('변경을 버리고 다시 조회할까요?'))return;invalidate();busy=true;const epoch=++seq;message('수강생 기록을 불러오고 있어요.');sync();try{const data=await env.request(isAtt?'staffListAttendance':'staffListHandoffs',next);if(!env.active()||seq!==epoch||!same(next,getSelection()))return;if(!Array.isArray(data))throw Error('명단 응답을 확인해 주세요.');records=data.map(build);loaded=next;selection=next;context={...next};list.replaceChildren(...records.map(r=>r.row));message(records.length>4?'확정 명단이 4명을 초과합니다. 반별 정원과 등록 기록을 확인해 주세요.':records.length?'명단 조회 완료. 실제 상태를 확인해 주세요.':'해당 수업에 표시할 확정 수강생이 없습니다.',records.length>4)}catch(e){if(env.active()&&seq===epoch)message(String(e.message||'조회 실패'),true)}finally{if(env.active()&&seq===epoch){busy=false;sync()}}}
- async function save(){if(!write||busy||!env.active()||!same(loaded,getSelection()))return;const work=pending();if(!work.length)return;const target={...loaded};busy=true;sync();let success=0,failed=0;for(const r of work){if(!env.active())return;const values=Object.fromEntries(columns.map(([key])=>[key,r.controls[key].value]));if(!r.item.receipt||columns.some(([key,,options])=>options&&!options.includes(values[key]))){failed++;r.state.dataset.error='true';r.state.textContent='상태 확인';continue}try{await env.request(isAtt?'staffSaveAttendance':'staffSaveHandoff',{...target,receipt:r.item.receipt,...values});if(!env.active())return;r.baseline={...values};r.state.dataset.error='false';success++}catch(e){if(!env.active())return;r.state.dataset.error='true';r.state.textContent='저장 실패';failed++}}
- if(!env.active())return;busy=false;sync();message('저장 성공 '+success+'건'+(failed?' · 실패 '+failed+'건 (실패 항목만 다시 저장할 수 있어요.)':' · 저장 완료'),failed>0);
+ async function save(){
+   if(!write||busy||!env.active()||!same(loaded,getSelection()))return;
+   const work=pending();
+   if(!work.length)return;
+   const target={...loaded},ids=work.map(r=>r.item.receipt);
+   // Each request keeps its own authorization, row check, lock and audit.
+   // Distinct attendance rows can overlap. Keep handoffs and repeated IDs serial.
+   const width=isAtt&&ids.every(Boolean)&&new Set(ids).size===ids.length?2:1;
+   busy=true;sync();
+   let success=0,failed=0,nextIndex=0;
+   const progress=()=>message('저장 중 · '+(success+failed)+' / '+work.length+'건');
+   progress();
+   async function worker(){
+     while(env.active()&&nextIndex<work.length){
+       const r=work[nextIndex++];
+       const values=Object.fromEntries(columns.map(([key])=>[key,r.controls[key].value]));
+       if(!r.item.receipt||columns.some(([key,,options])=>options&&!options.includes(values[key]))){
+         failed++;r.state.dataset.error='true';r.state.textContent='상태 확인';progress();continue;
+       }
+       r.state.textContent='저장 중';
+       try{
+         await env.request(isAtt?'staffSaveAttendance':'staffSaveHandoff',{...target,receipt:r.item.receipt,...values});
+         if(!env.active())return;
+         r.baseline={...values};r.state.dataset.error='false';r.state.textContent='저장 완료';success++;
+       }catch(e){
+         if(!env.active())return;
+         r.state.dataset.error='true';r.state.textContent='저장 실패';failed++;
+       }
+       progress();
+     }
+   }
+   try{await Promise.all(Array.from({length:Math.min(width,work.length)},worker))}
+   finally{if(env.active()){busy=false;sync()}}
+   if(env.active())message('저장 성공 '+success+'건'+(failed?' · 실패 '+failed+'건 (실패 항목만 다시 저장할 수 있어요.)':' · 저장 완료'),failed>0);
  }
  const loadBtn=button('명단 불러오기',load,true),saveBtn=button('변경사항 일괄 저장',save,true),allBtn=button('미확인만 출석 선택',()=>{if(!write||busy||!loaded)return;if(!window.confirm('미확인인 수강생을 모두 출석으로 선택할까요? 실제 출석한 경우에만 진행해 주세요. 저장은 별도입니다.'))return;for(const r of records)if(r.controls.status.value==='미확인')r.controls.status.value='출석';sync()});
- actions.append(loadBtn);if(write&&isAtt)actions.append(allBtn);if(write)actions.append(saveBtn);panel.append(fields,actions,feedback,stats,list,node('p','bw61-note',isAtt?'개인 건강정보는 운영 메모에 기록하지 마세요. 일괄 저장은 기존 대장에 변경된 항목을 한 건씩 저장합니다.':'동반·종료 상태만 기록합니다. 확인이 필요한 경우 현장 대응을 우선하세요.'));
+ actions.append(loadBtn);if(write&&isAtt)actions.append(allBtn);if(write)actions.append(saveBtn);panel.append(fields,actions,feedback,stats,list,node('p','bw61-note',isAtt?'개인 건강정보는 운영 메모에 기록하지 마세요. 변경한 학생만 저장됩니다. 오류가 나면 해당 학생의 기록을 다시 확인하세요.':'동반·종료 상태만 기록합니다. 확인이 필요한 경우 현장 대응을 우선하세요.'));
  sync();if(context.classId&&classSelect.value===context.classId&&validDate(dateInput.value))message('이전 단계의 수업을 이어서 선택했습니다. 명단을 불러오세요.');
 }
 function attachSafety(env,rows){

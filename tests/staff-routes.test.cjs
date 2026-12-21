@@ -98,6 +98,41 @@ async function openPage(url,role='owner',access={},backend=null) {
    assert(!home.requests.includes('staff20ActionCenter'));
    console.log('PASS one request for home metrics and tasks');
  }finally{home.close()}
+ let activeSaves=0,peakSaves=0;
+ const savedReceipts=[],deferred=[];
+ const attendance=await openPage('?area=class&page=attendance','owner',{},{
+   staffListClasses:()=>({rows:[{id:'BW-TEST',day:'화',time:'10:00'}],templates:[]}),
+   staffListAttendance:()=>[1,2,3,4].map(n=>({receipt:'QA-'+n,child:'가상'+n,status:'미확인'})),
+   staffSaveAttendance:(_token,p)=>{
+     assert.equal(p.classId,'BW-TEST');assert.equal(p.status,'출석');
+     savedReceipts.push(p.receipt);peakSaves=Math.max(peakSaves,++activeSaves);
+     return new Promise((resolve,reject)=>deferred.push((fail=false)=>{
+       activeSaves--;if(fail)reject(Error('가상 실패'));else resolve({ok:true});
+     }));
+   }
+ });
+ try{
+   const {click,$,w}=attendance;
+   assert.equal($('.bw61-fields select').value,'BW-TEST');
+   await click('.bw61-actions button:first-child');
+   await click('.bw61-actions button:nth-child(2)');
+   assert.equal(activeSaves,0);
+   await click('.bw61-actions button:last-child');
+   assert.equal(activeSaves,2);
+   assert($('.bw61-actions button:last-child').disabled);
+   deferred.shift()();deferred.shift()(true);await tick();
+   assert.equal(activeSaves,2);deferred.shift()();deferred.shift()();await tick();
+   assert.equal(activeSaves,0);assert.equal(peakSaves,2);
+   assert.match($('.bw61-feedback').textContent,/성공 3건.*실패 1건/);
+   assert.deepEqual(savedReceipts,['QA-1','QA-2','QA-3','QA-4']);
+   await click('.bw61-actions button:last-child');
+   assert.deepEqual(savedReceipts,['QA-1','QA-2','QA-3','QA-4','QA-2']);
+   deferred.shift()();await tick();
+   assert($('.bw61-actions button:last-child').disabled);
+   assert.equal(w.document.querySelectorAll('.bw61-record[data-dirty=true]').length,0);
+   attendance.verify('attendance');
+   console.log('PASS attendance concurrency capped at two and only failed rows remain for explicit retry');
+ }finally{attendance.close()}
  const app=await openPage(''),{w,d,$,verify,requests,click}=app;
  try{
    verify('home');assert(!$('#workspace').hidden);assert($('.bw52-home-hero'));

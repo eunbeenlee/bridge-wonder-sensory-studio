@@ -680,8 +680,11 @@
       const perf=bw25Accel?.metrics();
       const labels={staff23PasswordLogin:'로그인 요청',staffCurrentUser:'로그인 확인',staffDashboard:'업무 홈',staff20ActionCenter:'오늘 할 일',staff63StudentList:'학생 관리표 조회',staff63StudentSave:'학생 관리표 저장',staff66Enroll:'정규생과 관리표 함께 저장',staff37SaveStudent:'정규생 저장',staff37ListStudents:'정규생 DB 조회',staffListClasses:'수업반 조회',staff20Capacity:'반별 정원',staffListAttendance:'출결 명단 조회',staffSaveAttendance:'출결 저장',staffListAudit:'접속 기록 조회'};
       const seconds=ms=>(ms/1000).toFixed(2)+'초';
+      const timing=window.BW27Bridge?.metrics?.()?.accessTiming;
+      const stage=timing?.method==='staffCurrentUser'?'기존 로그인 확인':'계정 확인';
       $('pageBody').insertAdjacentHTML('beforeend',panel('화면 속도 확인','최근 요청을 보낸 뒤 응답을 받기까지 걸린 시간입니다. 로그인은 버튼을 누른 뒤 계정 확인이 끝날 때까지 별도로 측정합니다.',
         (lastSignIn?'<p class="spaced"><strong>최근 '+lastSignIn.label+' '+seconds(lastSignIn.ms)+'</strong> · 화면에 표시할 자료를 불러오는 시간은 제외합니다.</p>':'')+
+        (timing?'<p id="bw73Speed">구글 연결 대기 '+seconds(timing.connectionMs)+' · '+stage+' 응답 '+seconds(timing.responseMs)+'</p>':'')+
         `<div class="row"><span class="pill">최근 ${last.length}건</span><strong>평균 ${avg}ms</strong>${perf?`<span class="pill">중복 조회 ${perf.coalesced}건 방지</span><span class="pill">캐시 ${perf.cacheHits}건 사용</span><span class="pill">95% ${perf.p95Ms}ms</span>`:''}</div>`+
         (last.length?'<div class="table-scroll spaced"><table class="data-table"><thead><tr><th>요청</th><th>소요시간</th></tr></thead><tbody>'+last.slice().reverse().map(x=>`<tr><td title="${h(x.name)}">${h(labels[x.name]||x.name)}</td><td>${seconds(x.ms)} <small>(${h(x.ms)}ms)</small></td></tr>`).join('')+'</tbody></table></div>':'<p class="help">메뉴를 이용하면 처리 시간이 이곳에 표시됩니다.</p>')));
       $('backupNow').onclick=async()=>{if(!confirm('현재 스프레드시트의 비공개 사본을 만들까요?'))return;const b=$('backupNow');b.disabled=true;try{const r=await call('staffBackupNow',state.token);toast('백업 완료: '+r.filename);}catch(e){toast(e.message,true);}finally{b.disabled=false;}};
@@ -869,6 +872,9 @@
       if(!state.token)return;
       loginPending('접속 확인 중…');
       loginNotice('이전 로그인 상태를 확인하고 있습니다.');
+      const waitHint=setTimeout(()=>{
+        if(!state.user)loginNotice('구글 연결과 로그인 상태를 확인 중입니다. 이 창을 그대로 두세요.');
+      },5000);
       try{
         const tableRoute=bw50FromURL()==='students'&&![2,5].includes(readTab());
         try{state.user=await call('staffCurrentUser',state.token,...(tableRoute?['students']:[]))}
@@ -895,7 +901,7 @@
           retry.type='button';retry.id='bw70Retry';retry.textContent='다시 연결';retry.onclick=restoreLogin;
           $('loginFeedback').appendChild(retry);
         }
-      }finally{loginPending('')}
+      }finally{clearTimeout(waitHint);loginPending('')}
     }
     restoreLogin();
 /* V20: shared monthly theme, capacity/waitlist and teacher-managed makeup requests. */

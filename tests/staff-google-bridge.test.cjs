@@ -105,6 +105,11 @@ function clientContext(fetchMock){
    await h.window.BW27Bridge.checkHealth();
    await h.window.BW27Bridge.request('bridgeHealth',[]);
    const data=await h.window.BW27Bridge.request('staffCurrentUser',['test-token']);
+   const metric=h.window.BW27Bridge.metrics().accessTiming;
+   assert.deepEqual(Object.keys(metric).sort(),['connectionMs','method','responseMs']);
+   assert.equal(metric.method,'staffCurrentUser');
+   assert(metric.connectionMs>=0&&metric.responseMs>=0);
+   assert(!JSON.stringify(h.window.BW27Bridge.metrics()).includes('test-token'));
    assert.equal(data.role,'owner');assert.match(captured.url,/^https:\/\/script\.google\.com\/macros\/s\//);
    assert.equal(captured.options.method,'POST');assert.equal(captured.options.credentials,'omit');
    assert.equal(captured.options.headers['Content-Type'],'text/plain;charset=utf-8');
