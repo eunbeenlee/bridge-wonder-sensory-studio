@@ -296,7 +296,7 @@
     if(context.contactsAPI)$('bw37StudentEditor').open=false;
     if(context.fromTracker){
       const r=context.fromTracker;
-      const [child,birth,,,guardian,phone]=r.v;
+      const [child,birth,joined,,guardian,phone]=r.v;
       const id=r.contacts?.[7];
       const matches=manual.concat(online).filter(s=>id?s.id===id:
         norm(child)===norm(s.child)&&((digits(phone)&&digits(phone)===digits(s.phone))||(birth&&birth===s.birth)));
@@ -314,7 +314,7 @@
         return;
       }
       const ref=inquiries.find(i=>i.receipt===r.contacts?.[6]&&i.child===child&&digits(i.phone)===digits(phone));
-      setStudent({child,birth,joined:today(),guardian,phone,email:r.contacts?.[5]||'',inquiryReceipt:ref?.receipt||''},r);
+      setStudent({child,birth,joined:joined||today(),guardian,phone,email:r.contacts?.[5]||'',inquiryReceipt:ref?.receipt||''},r);
       regular();edited=true;
       $('bw37StudentFeedback').textContent='관리표에서 가져왔습니다. 보호자 확인과 반 배정을 마친 뒤 저장하세요.';
       return;
