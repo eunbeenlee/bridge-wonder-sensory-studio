@@ -155,7 +155,7 @@
     });
     $('backToEmail').addEventListener('click',()=>bw23ShowPassword(''));
     async function logout(){
-      const token=state.token;state.token='';state.user=null;window.BW61Operations?.clear();window.BW57Workspace?.clearUser();bw37QueuedInquiry='';state.navigationSeq++;bw25Accel?.clear();window.BWPayroll?.dispose();$('pageBody').replaceChildren();for(const key of ['classes','templates','inquiries','registrations','roster','staff','attendance'])state[key]=[];
+      const token=state.token;state.token='';state.user=null;restoredStudentTable=null;window.BW61Operations?.clear();window.BW57Workspace?.clearUser();bw37QueuedInquiry='';state.navigationSeq++;bw25Accel?.clear();window.BWPayroll?.dispose();$('pageBody').replaceChildren();for(const key of ['classes','templates','inquiries','registrations','roster','staff','attendance'])state[key]=[];
       try{sessionStorage.removeItem('bw17_staff_session');}catch(_){}
       $('workspace').hidden=true;$('loginScreen').hidden=false;
       $('passwordInput').value='';bw23ShowPassword('로그아웃했습니다.');
@@ -165,6 +165,7 @@
     }
     const bw57Logout=()=>{if(window.BW57Workspace?.confirmLeave()!==false)return logout();};
     $('logoutBtn').onclick=bw57Logout;$('logoutMobile').onclick=bw57Logout;
+    let restoredStudentTable=null;
     async function startApp(){if(!state.user){try{state.user=await call('staffCurrentUser',state.token);}catch(e){await logout();return;}}$('loginScreen').hidden=true;$('workspace').hidden=false;$('staffName').textContent=state.user.name||'선생님';$('staffEmail').textContent=state.user.email||'';$('roleBadge').textContent=ROLE_NAMES[state.user.role]||'직원';renderNav();window.BW31UX?.decorateNav();window.BW33Enterprise?.sync();if(state.user.mustChange){if(!window.BW30Accounts)throw Error('비밀번호 변경 화면을 불러오지 못했습니다.');window.BW30Accounts.openChange(true);return;}window.BW57Workspace?.setUser({...state.user,permissions:{read:Object.fromEntries(MENU.map(m=>[m[0],bw24Can(m[0])]))}});await showPage(bw24Can(bw50FromURL())?bw50FromURL():'home',true);bw29WarmOwnerPayrollAssets();}
     // Keep view IDs only. The tracker owns the student's unsaved-change prompt.
     document.addEventListener('click',e=>{
@@ -785,7 +786,12 @@
       const form=$('passwordLoginForm');
       setBusy(form,true);$('loginFeedback').textContent='이전 로그인 상태를 확인하고 있습니다…';
       try{
-        state.user=await call('staffCurrentUser',state.token);
+        const tableRoute=bw50FromURL()==='students'&&readTab()!==2;
+        state.user=await call('staffCurrentUser',state.token,...(tableRoute?['students']:[]));
+        if(tableRoute&&state.user.studentTable&&canTrackStudents()){
+          restoredStudentTable=state.user.studentTable;
+          delete state.user.studentTable;
+        }
         $('loginFeedback').textContent='';await startApp();
       }catch(err){
         state.user=null;state.token='';
@@ -942,7 +948,7 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
    });
    bw37AssetsPromise=Promise.all([
      include('link',base+'css/staff-academic-v37.css?v=39.0.0','bw37AcademicStyle'),
-     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64&crm=66.1','bw37AcademicScript')
+     include('script',base+'js/staff-academic-v37.js?v=41.0.0&rev=64&crm=67','bw37AcademicScript')
    ]).then(()=>{
      if(!window.BW37Academic)throw Error('학생·테마 관리 화면을 초기화할 수 없습니다.');
      return window.BW37Academic;
@@ -956,7 +962,10 @@ renderNav=function(){bw20OldRenderNav();const el=$('bw20PageSelect');if(!el)retu
    const prefillReceipt=bw37QueuedInquiry;
    const canTrack=state.user.role==='owner'||state.user.canContact===true;
    const render=(canTrack&&window.BW63Tracker?.mount)||window.BW37Academic.renderStudents;
+   const initialTable=canTrack?restoredStudentTable:null;
+   restoredStudentTable=null;
    await render($('pageBody'),{
+     initialTable,
      edit:bw24Can('students','write'),inquiries:bw24Can('inquiries'),owner:state.user.role==='owner',
      expired:async()=>{await logout();toast('다시 로그인해 주세요.',true)},
      token,call,toast,prefillReceipt,

@@ -241,12 +241,17 @@ function staff37SaveStudent(token,p){
     }
     const id=old?old.id:'BW-S-'+Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();
     const row=index>=0?index+2:sheet.getLastRow()+1;
+    // Preserve leading zeroes in the actual cell, also when reassigning a class.
+    const phoneCell=sheet.getRange(row,6);
+    phoneCell.setNumberFormat('@');
     sheet.getRange(row,1,1,BW37.STUDENT_HEADERS.length).setValues([[
       id,clean.child,clean.birth,clean.guardian,clean.relation,
       clean.phone,clean.email,clean.classIds.join(','),clean.joined,clean.status,
       clean.evidence,clean.verifiedAt,clean.weekly,clean.inquiryReceipt,clean.note,
       user.email,new Date(),revision+1
     ]]);
+    if(phoneCell.getDisplayValues()[0][0]!==clean.phone)
+      throw Error('정규생 DB의 전화번호 저장값이 다릅니다. 다시 등록하기 전에 새로고침해 주세요.');
     bw17Audit_(user,'학생 기본정보 '+(old?'수정':'등록'),id,'성공',
       clean.status+' / '+clean.classIds.join(','));
     return {ok:true,id,revision:revision+1};

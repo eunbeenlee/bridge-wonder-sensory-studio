@@ -21,6 +21,7 @@ class Sheet{
   getRange(row,col,count=1,width=1){
     const sheet=this;
     return{
+      setNumberFormat(fmt){assert.equal(fmt,"@");assert.equal(col,6);return this;},
       getDisplayValues(){return Array.from({length:count},(_,i)=>Array.from({length:width},(_,j)=>String(sheet.rows[row-1+i]?.[col-1+j]??'')));},
       setValues(vals){vals.forEach((item,i)=>{const ix=row-1+i;sheet.rows[ix]??=Array(sheet.rows[0].length).fill('');item.forEach((v,j)=>sheet.rows[ix][col-1+j]=v);});return this;}
     };

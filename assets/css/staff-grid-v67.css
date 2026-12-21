@@ -1,0 +1,54 @@
+/* Private Staff student grid. Keep the two identity columns in view. */
+#workspace .bw63 .g67-main{padding:14px}
+#workspace .bw63 .g67{position:relative;max-height:65dvh;scroll-padding:48px 12px 8px 155px;border-radius:11px;scrollbar-color:#87a99b #eff4f0}
+#workspace .bw63 .g67 table{table-layout:fixed;width:3507px;min-width:3507px;max-width:none;font-size:13px}
+#workspace .bw63 .g67 :is(td,th){text-align:left;padding:3px 5px;height:39px;line-height:1.35;border-right:1px solid #e1e8e3}
+#workspace .bw63 .g67 td{background:var(--row,#fffef9);white-space:nowrap}
+#workspace .bw63 .g67 thead th{position:sticky;top:0;z-index:3;height:40px;padding:7px 8px;font-size:13px;background:#295447!important;color:white;font-weight:650;border-color:#486f61}
+#workspace .bw63 .g67 tr>:first-child{position:sticky;left:0;text-align:center;z-index:2;padding:1px}
+#workspace .bw63 .g67 tr>:nth-child(2){position:sticky;left:46px;z-index:2;box-shadow:2px 0 #bdd1c6;font-weight:750}
+#workspace .bw63 .g67 thead tr>:nth-child(-n+2){z-index:4}
+#workspace .bw63 .g67 :is(.g67-cell,.g67-fixed){display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:5px}
+#workspace .bw63 .g67 :is(.g67-cell,.g67-fixed,button[data-row]){padding:5px;width:100%;min-width:0;min-height:30px;font:inherit;color:inherit;line-height:20px;vertical-align:middle}
+#workspace .bw63 .g67 button[data-row]{color:#2c6553;text-underline-offset:3px}
+#workspace .bw63 .g67 .g67-cell span{color:#9baea5}
+#workspace .bw63 .g67 button:is(:focus-visible,:hover){outline:1px solid #387a60;outline-offset:-1px;background:white;text-decoration:none}
+#workspace .bw63 .g67 tr.g67-edit{--row:#e1f1e8!important}
+#workspace .bw63 .g67 tr.g67-saved{--row:#d5eeeb}
+#workspace .bw63 .g67 tr.t66-wait:not(.g67-edit){--row:#fbe1dd}
+#workspace .bw63 .g67 :is(input,select,textarea){display:inline-block;width:100%;border:1px solid #a5c7b4;background:white;padding:4px;border-radius:6px;height:32px;min-height:32px;color:#234c3d;font:inherit;line-height:1.35;vertical-align:middle;outline-offset:-1px;box-sizing:border-box}
+#workspace .bw63 .g67 :is(input,select,textarea):focus{outline:2px solid #207b57}
+#workspace .bw63 .g67 textarea{resize:vertical;min-height:32px}
+#workspace .bw63 .g67 select{cursor:pointer;background:#e8ede9;border-color:transparent}
+#workspace .bw63 .g67 select[data-tone=confirmed]{background:#dcecfb;color:#1f507a;font-weight:700}
+#workspace .bw63 .g67 select[data-tone=done]{background:#caead9;color:#23533e}
+#workspace .bw63 .g67 td[data-index="11"]{overflow:visible}
+#workspace .bw63 .g67 .t66-enroll{font-size:12px;min-height:30px;margin-left:4px;display:inline-block;vertical-align:middle;padding:5px 7px}
+#workspace .bw63 .g67 td[data-index="11"]>:first-child{width:88px;display:inline-block;vertical-align:middle}
+#workspace .bw63 .g67 tr.g67-edit td[data-index="11"]>:first-child{width:100%}
+#workspace .bw63 .g67 button:disabled,#workspace .bw63 .g67 select:disabled{opacity:.8;cursor:default}
+.g67-tools,.g67-jumps,.g67-status{display:flex;align-items:center;gap:6px}
+.g67-tools{justify-content:space-between;margin:0 0 10px}
+#workspace .bw63 .g67-jumps button{min-height:32px;padding:5px 10px;color:#345b4e;background:#edf4ef;font-size:13px;font-weight:650;border-radius:8px}
+#workspace .bw63 .g67-jumps button:hover{background:#d9e9de}
+#workspace .bw63 .g67-tools .t63-add{min-height:36px;padding:6px 12px}
+#workspace .bw63 .g67-status{position:sticky;top:62px;z-index:6;background:#eef7ef;border:1px solid #9abfa6;padding:8px;border-radius:10px;margin:5px 0 9px;box-shadow:0 3px 12px #213e3520}
+.g67-status span{flex:1;font-size:14px;font-weight:650;overflow-wrap:anywhere}
+.g67-help{display:block;color:#52665e;font-size:12px;margin-top:8px}
+@media(min-width:961px){
+ #workspace[data-screen=students] .bw63 .t63-cards button{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:10px 14px;border-radius:12px;min-height:55px}
+ #workspace[data-screen=students] .bw63 .t63-cards strong{font-size:22px;margin:0}
+ #workspace[data-screen=students] .bw63 .t63-head{margin:10px 0}
+}
+@media(max-width:760px){
+ #workspace .bw63 .g67{max-height:56dvh}
+ #workspace .bw63 #t63-main.g67-main{padding:8px}
+ #workspace .bw63 .g67-tools{gap:4px;flex-wrap:wrap}
+ #workspace .bw63 .g67-jumps{gap:3px}
+ #workspace .bw63 .g67-jumps button,#workspace .bw63 .g67-tools .t63-add{font-size:12px;min-height:39px;padding:6px;white-space:nowrap}
+ #workspace .bw63 .g67 .g67-cell,#workspace .bw63 .g67 :is(input,select,textarea){min-height:39px}
+ #workspace .bw63 .g67-status{top:54px;flex-wrap:wrap}
+ #workspace .bw63 .g67-status span{font-size:12px;min-width:110px}
+ #workspace .bw63 .g67-status button{padding:6px 8px}
+ #workspace .bw63 .g67 .t66-enroll{margin:0 0 0 4px;display:inline-block}
+}

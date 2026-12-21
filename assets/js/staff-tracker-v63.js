@@ -46,7 +46,7 @@
       [['학생 관리',0],['정규생 DB',2],...(window.BWWeekly?[['주간 시간표',4]]:[]),['체험 일정',3],['유입 현황',1]].map(([x,i])=>'<button type="button" data-view="'+i+'">'+x+'</button>').join('')+
       '</div><div class="t63-body"></div></div>';
     const wrap=root.querySelector('.bw63'),body=wrap.querySelector('.t63-body'),$=s=>body.querySelector(s);
-    let planner=null,tableMode=!window.matchMedia?.('(max-width: 720px)').matches,visible=[],load=null,roster=null,rosterAt=0;
+    let planner=null,tableMode=true,visible=[],load=null,roster=null,rosterAt=0;
     const getData=()=>load||(load=ctx.call('staff63StudentList',ctx.token).finally(()=>{load=null}));
     const record=id=>data?.records.find(r=>r.row===Number(id));
     const supportsContacts=()=>data?.contactFields?.join('|')===channels.join('|');
@@ -69,7 +69,7 @@
       return a;
     }
     const contactsAPI={fields:contactFields,read:readContacts,validate:validateContacts,blank:emptyChannels};
-    let active=-1,ticket=0,data=null,filter={},take=30,month='',pendingLead=ctx.edit&&ctx.inquiries?ctx.lead:null;
+    let active=-1,ticket=0,data=ctx.initialTable||null,filter={sort:"시트 순서"},take=30,month='',pendingLead=ctx.edit&&ctx.inquiries?ctx.lead:null;
     let receipt=ctx.prefillReceipt;
     const current=n=>ctx.isCurrent()&&wrap.isConnected&&n===ticket;
     function pick(index){
@@ -78,8 +78,10 @@
     }
     async function show(index,prefill,force=false){
       if(!force&&active===index&&!prefill&&(index===2?$('#bw37StudentRows'):data))return;
+      if(inline?.saving)return;
       if(active!==-1&&window.BW57Workspace?.confirmLeave()===false)return;
       window.BW57Workspace?.clearGuard();
+      inline=null;
       if(force){roster=null;data=null}
       const n=++ticket;
       pick(index);
@@ -178,7 +180,7 @@
     const category=v=>data.sources.includes(v[3])?v[3]:'경로 미입력 등';
     function render(){
       const a=data.records,metrics=counts(a),today=date(),follow=a.filter(r=>due(r.v,today)).length;
-      body.innerHTML='<div class="t63-head"><div><h2>'+({0:'학생 관리표',1:'유입경로별 현황',3:'날짜별 체험 일정'})[active]+'</h2><span class="t63-info">Google Sheets · '+safe(data.at)+' 기준</span></div>'+
+      body.innerHTML='<div class="t63-head"><div><h2>'+({0:'학생 관리표',1:'유입경로별 현황',3:'날짜별 체험 일정'})[active]+'</h2><span class="t63-info">최근 조회 '+safe(data.at)+' 기준</span></div>'+
         '<div class="t63-actions"><button type="button" class="t63-light" data-refresh>새로고침</button>'+
         (ctx.edit?'<button type="button" class="t63-add" data-new>＋ 학생 추가</button>':'')+'</div></div>'+
         '<div class="t63-cards">'+['전체 학생','예약 확정','체험 참석','정규 등록','오늘까지 연락'].map((s,i)=>'<button type="button" data-stat="'+i+'"><span>'+s+'</span><strong>'+(i===4?follow:metrics[i])+'<small>명</small></strong></button>').join('')+'</div><section class="t63-box" id="t63-main"></section>';
@@ -215,7 +217,7 @@
     function summary(){
       const months=unique(data.records.map(r=>r.v[2].slice(0,7))).filter(v=>/^\d{4}-\d\d$/.test(v)).sort().reverse();
       if(!months.includes(month))month='';
-      const rows=data.summary;
+      const rows=data.summary||[];
       const consistent=rows.length===19&&rows.every((r,i)=>{
         const records=i===18?data.records:data.records.filter(x=>category(x.v)===r[0]);
         return counts(records).every((x,i)=>x===r[i+1]);
@@ -293,8 +295,10 @@
       visible=rows;
       body.querySelectorAll('[data-layout]').forEach(b=>b.setAttribute('aria-pressed',String(tableMode===(b.dataset.layout==='grid'))));
       $('[data-xlsx]').disabled=!rows.length;
+      if(ctx.edit)$('[data-new]').textContent=tableMode?'상세 입력':'＋ 학생 추가';
+      $('#t63-main').classList.toggle('g67-main',tableMode);
       $('[data-result]').textContent=rows.length+'명 표시 · 전체 '+data.records.length+'명';
-      $('[data-rows]').innerHTML=rows.length?(tableMode?grid(rows.slice(0,take)):rows.slice(0,take).map(({v,row,contacts})=>'<article class="t63-row">'+
+      $('[data-rows]').innerHTML=rows.length||tableMode?(tableMode?grid(rows.slice(0,take)):rows.slice(0,take).map(({v,row,contacts})=>'<article class="t63-row">'+
         '<div><strong>'+safe(v[0])+'</strong><small>'+safe(ageLabel(v[6]))+' · '+safe(v[3]||'경로 미입력')+'</small></div>'+
         '<div>'+safe(v[4]||'보호자 미입력')+'<small>'+(v[5]?'<a href="tel:'+v[5].replace(/\D/g,'')+'">'+safe(v[5])+'</a>':'전화번호 미입력')+'</small></div>'+
         '<div><b class="t63-pill">'+safe(v[10]||'체험 미정')+'</b><small>'+safe(v[7]?smallDate(v[7])+' ('+day(v[7])+') '+v[9]:'일정 미정')+'</small></div>'+
@@ -303,29 +307,182 @@
         (rows.length>take?'<button class="t63-light" data-more type="button">30명 더 보기</button>':''):'<p class="t63-info">조건에 맞는 학생이 없습니다.</p>';
       body.querySelectorAll('[data-row]').forEach(b=>b.onclick=()=>editor(rows.find(x=>x.row===+b.dataset.row)));
       body.querySelectorAll('[data-enroll]').forEach(b=>b.onclick=()=>show(2,record(b.dataset.enroll)));
-      body.querySelectorAll('[data-cell]').forEach(b=>b.onclick=e=>{
-        if(e.target.closest('button,a'))return;
-        editor(record(b.dataset.cell));
-        const i=e.target.closest('td')?.cellIndex-1;
-        if(ctx.edit&&i>=0)$('dialog [name="'+(i>=16?'channel'+(i-16):'c'+i)+'"]')?.focus();
-      });
+      if(tableMode)bindGrid();
       if($('[data-more]'))$('[data-more]').onclick=()=>{take+=30;draw()};
     }
+    // One active edit at a time. Rows are identified by their original row and revision,
+    // never by the search result position. Only acknowledged data feeds other tabs.
+    const labels=fields.concat(channels);
+    const widths=[104,140,140,128,105,138,98,140,62,112,112,186,140,142,140,245,135,150,210,132,132,210,180,180];
+    const locked=(r,i)=>i===8||i===23||!!r.contacts?.[7]&&[0,1,4,5,11,14,21].includes(i);
+    let inline=null;
     function grid(rows){
-      const headings=fields.concat(channels);
-      return '<div class="t66-sheet" tabindex="0" role="region" aria-label="학생 관리표, 가로로 이동해 연락 채널 확인"><table><thead><tr><th scope="col">순번</th>'+
-        headings.map(name=>'<th scope="col">'+name+'</th>').join('')+'</tr></thead><tbody>'+
-        rows.map((r,n)=>{
-          const v=r.v.concat(r.contacts||emptyChannels()),waiting=['대기','일정 조율'].includes(v[10]);
-          return '<tr data-cell="'+Number(r.row)+'" class="'+(waiting?'t66-wait':'')+'"><td>'+(n+1)+'</td>'+
-            v.map((x,i)=>{
-              const label=safe(x);
-              if(i===0)return '<th scope="row"><button type="button" data-row="'+Number(r.row)+'" aria-label="'+label+' 상세 보기">'+label+'</button>'+drawEnroll(r)+'</th>';
-              if(i===5&&x)return '<td><a href="tel:'+phoneKey(x)+'">'+label+'</a></td>';
-              if([3,10,11].includes(i))return '<td><span class="t66-chip '+(x==='예약 확정'?'t66-reserved':x==='등록'||x==='참석'?'t66-done':'')+'">'+(label||'—')+'</span></td>';
-              return '<td title="'+label+'" class="'+(i===12&&due(v)?'t63-warn':'')+'">'+label+'</td>';
-            }).join('')+'</tr>';
-        }).join('')+'</tbody></table></div>';
+      const tools=ctx.edit?'<button type="button" data-insert class="t63-add">＋ 행 추가</button>':'';
+      return '<div class="g67-tools"><div class="g67-jumps">'+
+        [[0,'학생·보호자'],[7,'체험·등록'],[16,'연락 채널']].map(([i,s])=>'<button type="button" data-jump="'+i+'">'+s+'</button>').join('')+
+        '</div>'+tools+'</div><div class="g67-status" data-bar hidden><span role="status" data-hint></span>'+
+        '<button type="button" class="t63-light" data-undo>취소</button><button type="button" class="t63-add" data-commit>행 저장</button></div>'+
+        '<div class="t66-sheet g67" tabindex="0" role="region" aria-label="학생 관리표">'+
+        '<table><colgroup><col style="width:46px">'+widths.map(x=>'<col style="width:'+x+'px">').join('')+'</colgroup>'+
+        '<thead><tr><th scope="col">상세</th>'+labels.map((s,i)=>'<th scope="col" data-heading="'+i+'">'+s+'</th>').join('')+'</tr></thead>'+
+        '<tbody>'+rows.map((r,n)=>rowHtml(r,n+1,false)).join('')+'</tbody></table>'+
+        (rows.length?'':'<p class="t63-info">조건에 맞는 학생이 없습니다.</p>')+'</div>'+
+        '<small class="g67-help">'+(ctx.edit?'셀을 누르면 수정할 수 있습니다. 번호를 누르면 상세 정보가 열립니다. Ctrl + Enter로 행을 저장하세요.':'번호를 누르면 상세 정보가 열립니다.')+'</small>';
+    }
+    function rowHtml(r,seq,editing){
+      const v=r.v.concat(r.contacts||emptyChannels()),waiting=['대기','일정 조율'].includes(v[10]);
+      const sets={3:data.sources,10:trial,11:enrolled,13:contact};
+      const id=Number(r.row),name=safe(v[0]||'새 학생');
+      const number=editing?'✎':'<button type="button" data-row="'+id+'" aria-label="'+name+' 상세 보기">'+seq+'</button>';
+      return '<tr data-gridrow="'+id+'" class="'+(waiting?'t66-wait ':'')+(editing?'g67-edit':'')+'"><td>'+number+'</td>'+
+        v.map((raw,i)=>{
+          const x=safe(raw),attr=' data-col="'+i+'" aria-label="'+name+' '+labels[i]+'"';
+          let cell='';
+          if(ctx.edit&&!locked(r,i)){
+            if(sets[i]){
+              cell='<select'+attr+' data-tone="'+(raw==='예약 확정'?'confirmed':raw==='등록'||raw==='참석'?'done':'')+'">'+options(sets[i],raw,'—')+'</select>';
+            }else if(editing){
+              const common=attr+' maxlength="'+(i<16?limits[i]:channelMax[i-16])+'" autocomplete="off"';
+              cell=i===15?'<textarea rows="1"'+common+'>'+x+'</textarea>':
+                '<input type="'+(types[i]||(i===21?'email':'text'))+'"'+common+' value="'+x+'"'+(i===0?' required placeholder="학생 이름"':'')+'>';
+            }else{
+              const text=i===6&&raw?ageLabel(raw):raw;
+              cell='<button type="button" class="g67-cell"'+attr+' title="'+(x||labels[i])+'">'+(safe(text)||'<span>—</span>')+'</button>';
+            }
+          }else{
+            cell='<span class="g67-fixed" title="'+x+'">'+(x||'—')+'</span>';
+          }
+          if(i===11&&!editing&&ctx.edit)cell+=drawEnroll(r);
+          return '<td data-index="'+i+'"'+(i===12&&due(v)?' class="t63-warn"':'')+'>'+cell+'</td>';
+        }).join('')+'</tr>';
+    }
+    function bindGrid(){
+      const sheet=$('.g67'),bar=$('[data-bar]'),hint=$('[data-hint]');
+      const locate=row=>sheet.querySelector('tr[data-gridrow="'+Number(row)+'"]');
+      const tell=(msg,bad=false)=>{hint.textContent=msg;hint.classList.toggle('t63-warn',bad)};
+      const input=i=>inline?.tr.querySelector('[data-col="'+i+'"]');
+      const read=()=>{
+        const a=inline.r.v.concat(inline.r.contacts||emptyChannels());
+        for(const x of inline.tr.querySelectorAll('[data-col]'))a[+x.dataset.col]=x.value.trim();
+        a[8]=day(a[7]);return a;
+      };
+      function focusCell(i){
+        const x=input(i);if(!x)return;
+        x.focus({preventScroll:true});
+        x.scrollIntoView?.({block:'nearest',inline:'center'});
+      }
+      function update(){
+        const a=read(),tr=inline.tr,age=monthAge(a[1],a[7]);
+        tr.querySelector('[data-index="8"] span').textContent=a[8]||'—';
+        tr.classList.toggle('t66-wait',['대기','일정 조율'].includes(a[10]));
+        const others=data.records.filter(r=>r.row!==inline.r.row&&r.v[7]===a[7]&&r.v[9]===a[9]&&['예약 확정','참석'].includes(r.v[10])).length;
+        inline.full=others>=capacity&&['예약 확정','참석'].includes(a[10])&&[7,9,10].some(i=>a[i]!==inline.r.v[i]);
+        const enroll=a[11]==='등록'&&inline.r.v[11]!=='등록';
+        $('[data-commit]').textContent=enroll?'저장 후 정규 등록':'행 저장';
+        tell([inline.r.row?(a[0]||'학생')+' 수정 중':'새 학생 입력 중',age?'체험일 '+age:'',
+          a[7]&&a[9]?'다른 학생 '+others+'/'+capacity+'명':'',inline.full?'마감된 시간입니다. 대기 또는 다른 시간을 선택하세요.':'',
+          enroll?'등록을 마칠 때까지 상담 중으로 표시됩니다.':''].filter(Boolean).join(' · '),inline.full);
+      }
+      function begin(r,col,choice){
+        if(!ctx.edit||inline)return;
+        const tr=locate(r.row);
+        const html=rowHtml(r,tr?.querySelector('td')?.textContent||'',true);
+        if(tr)tr.outerHTML=html;else sheet.querySelector('tbody').insertAdjacentHTML('afterbegin',html);
+        inline={r,tr:locate(r.row),saving:false};
+        inline.start=JSON.stringify(read());
+        if(choice!==undefined)input(col).value=choice;
+        bar.hidden=false;
+        body.querySelectorAll('[data-stat],[data-filter],[data-layout],[data-refresh],[data-new],[data-clear],[data-back],[data-more],[data-insert],[data-xlsx],.g67 tr:not(.g67-edit) button,.g67 tr:not(.g67-edit) select').forEach(el=>{
+          if(!el.disabled){el.disabled=true;el.dataset.frozen='1'}
+        });
+        body.querySelector('.t66-blank')?.setAttribute('hidden','');
+        window.BW57Workspace?.setGuard(()=>inline?.saving?'저장 결과를 기다리는 중입니다. 이동할까요?':
+          inline&&JSON.stringify(read())!==inline.start?'저장하지 않은 행이 있습니다. 변경 내용을 버릴까요?':'');
+        update();focusCell(col);
+      }
+      function end(saved){
+        const {scrollLeft,scrollTop}=sheet;
+        const added=!inline.r.row;
+        inline=null;window.BW57Workspace?.clearGuard();
+        if(saved&&added){filter={sort:'시트 순서'};take=Math.max(take,data.records.length)}
+        render();
+        const area=$('.g67');
+        if(!area)return;
+        area.scrollLeft=added?0:scrollLeft;area.scrollTop=scrollTop;
+        if(saved){
+          const row=area.querySelector('tr[data-gridrow="'+Number(saved)+'"]');
+          if(row){
+            row.classList.add('g67-saved');
+            if(added)row.scrollIntoView?.({block:'nearest'});
+          }
+        }
+      }
+      async function commit(){
+        if(!inline||inline.saving)return;
+        const n=ticket,{r,tr}=inline;
+        const bad=Array.from(tr.querySelectorAll('[data-col]')).find(x=>!x.checkValidity());
+        if(bad){focusCell(+bad.dataset.col);bad.reportValidity();return}
+        const all=read(),v=all.slice(0,16);
+        if(!v[0]){tell('학생 이름을 입력하세요.',true);focusCell(0);return}
+        if(v[1]&&v[7]&&v[1]>v[7]){tell('생년월일과 체험 날짜를 확인하세요.',true);focusCell(7);return}
+        if(['예약 확정','참석'].includes(v[10])&&[7,9,10].some(i=>r.v[i]!==v[i])&&(!v[7]||!v[9])){
+          tell('체험 날짜와 시간을 선택하세요.',true);focusCell(!v[7]?7:9);return;
+        }
+        if(inline.full){focusCell(10);return}
+        const payload={row:r.row,rev:r.rev,v};
+        if(supportsContacts()){
+          try{payload.contacts=validateContacts(all.slice(16))}
+          catch(e){tell(e.message,true);focusCell(e.message.includes('인스타')?17:18);return}
+        }
+        const enroll=v[11]==='등록'&&r.v[11]!=='등록';
+        if(enroll)v[11]='상담 중';
+        inline.saving=true;tell('저장한 내용을 확인하고 있습니다…');
+        const inputs=[...tr.querySelectorAll('[data-col]'),...bar.querySelectorAll('button')];
+        inputs.forEach(x=>x.disabled=true);
+        try{
+          const fresh=await ctx.call('staff63StudentSave',ctx.token,payload);
+          if(!current(n))return;
+          if(!fresh?.records?.some(x=>x.row===fresh.savedRow))throw Error('저장 결과를 새로고침해서 확인하세요.');
+          data=fresh;end(fresh.savedRow);
+          if(enroll){await show(2,record(fresh.savedRow));return}
+          ctx.toast(fresh.auditWarning?'저장 완료 · 접속 기록을 확인하세요.':'학생 관리표에 저장했습니다.',!!fresh.auditWarning);
+        }catch(e){
+          if(!current(n)||!inline)return;
+          if(/로그인이 필요|시간이 만료|권한이 중지/.test(e.message))return ctx.expired();
+          inputs.forEach(x=>x.disabled=false);inline.saving=false;tell(e.message,true);
+        }
+      }
+      sheet.addEventListener('click',e=>{
+        const cell=e.target.closest('button[data-col]');if(!cell||inline)return;
+        begin(record(cell.closest('tr').dataset.gridrow),+cell.dataset.col);
+      });
+      sheet.onchange=e=>{
+        if(!inline&&e.target.matches('select[data-col]'))begin(record(e.target.closest('tr').dataset.gridrow),+e.target.dataset.col,e.target.value);
+        else if(inline&&!inline.saving)update();
+      };
+      sheet.oninput=e=>{if(inline&&!inline.saving)update()};
+      sheet.onkeydown=e=>{
+        if(!inline||inline.saving||e.isComposing)return;
+        if(e.key==='Escape'){e.preventDefault();$('[data-undo]').click();return}
+        if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();commit();return}
+        if(e.key==='Enter'&&e.target.matches('input[data-col]')){
+          e.preventDefault();let i=+e.target.dataset.col+1;
+          while(i<24&&!input(i))i++;
+          if(i<24)focusCell(i);else $('[data-commit]').focus();
+        }
+      };
+      body.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{
+        const i=+b.dataset.jump;
+        sheet.scrollLeft=i?sheet.querySelector('[data-heading="'+i+'"]').offsetLeft-151:0;
+        if(inline&&!inline.saving&&input(i))focusCell(i);
+      });
+      if($('[data-insert]'))$('[data-insert]').onclick=()=>{
+        const v=Array(16).fill('');v[2]=date();v[10]='신청';
+        sheet.scrollLeft=0;sheet.scrollTop=0;
+        begin({row:0,rev:'',v,contacts:emptyChannels()},0);
+      };
+      $('[data-commit]').onclick=commit;
+      $('[data-undo]').onclick=()=>{if(!inline.saving&&window.BW57Workspace?.confirmLeave()!==false)end()};
     }
     function match(lead){
       const phone=phoneKey(lead.phone);
@@ -362,7 +519,7 @@
         '<p class="t63-info">건강정보나 주민등록번호는 적지 마세요. 출결과 반 배정은 정규생 DB에 저장한 재원생을 기준으로 합니다.</p>'+
         '<div class="t63-bottom"><div data-note role="status"></div><div class="t63-actions">'+
         (ctx.edit?'<button type="button" data-transfer class="t63-light">'+(item?.contacts?.[7]?'등록 정보 열기':'정규 등록으로')+'</button>':'')+
-        (ctx.edit?'<button type="submit" class="t63-add">시트에 저장</button>':'')+'</div></div></form>';
+        (ctx.edit?'<button type="submit" class="t63-add">학생 저장</button>':'')+'</div></div></form>';
       body.appendChild(dialog);
       const form=dialog.querySelector('form'),el=i=>form.elements.namedItem('c'+i);
       const values=()=>fields.map((_,i)=>el(i).value.trim()),feedback=$('[data-note]');

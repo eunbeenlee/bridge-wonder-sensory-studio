@@ -75,3 +75,18 @@ console.log('PASS 24-column round trip, link, enrollment, permission, conflict a
 formulas[2][3]='=B1';assert.throws(()=>write(held),/계산식/);
 assert.equal(rows[0][6],'partial');
 console.log('PASS student permissions, bounded writes, date/time, partial rows, formula safety, duplicates, edit conflicts, summary readback');
+
+const localDisplay=['오전 12:00:00','오전 10:00:00','오후 12:00:00','오후 2:30:00','11:30','2:30 PM'];
+for(const [i,label] of localDisplay.entries()){
+  const a=full();a[1]='2024. 2. 29';a[7]='2027. 1. 16';a[9]=label;
+  const v=env.bw63Values_(a);
+  assert.equal(v[1],'2024-02-29');assert.equal(v[7],'2027-01-16');
+  assert.equal(v[9],['00:00','10:00','12:00','14:30','11:30','14:30'][i]);
+}
+const empty=env.bw63Snapshot_({sheet:null,sources:['당근']});
+assert.equal(empty.records.length,0);assert.equal(empty.summary[2][1],0);
+const live=env.bw63Snapshot_({...ctx,summary:null});
+assert.equal(live.summary.at(-1)[1],live.records.length);
+assert.equal(live.summary.at(-1)[2],4);
+assert.throws(()=>write({...held,v:held.v.map((v,i)=>i===5?'01012340000':v)}),/등록 정보/);
+console.log('PASS local date and time, independent table, derived totals and linked-profile protection');
