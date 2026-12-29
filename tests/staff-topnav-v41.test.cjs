@@ -128,4 +128,40 @@ check('no public website or server file is touched by staff V41 presentation imp
   assert.doesNotMatch(read('index.html'),/staff-enterprise-v40\.css/);
   assert.doesNotMatch(css,/fetch\s*\(|localStorage|sessionStorage|SPREADSHEET_ID/);
 });
+check('category keyboard navigation returns to the button on Escape',()=>{
+  const {w,d}=fixture('owner');
+  const key=(el,key)=>el.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  const btn=d.querySelector('[data-bw33group-trigger="sensory"]');
+  const links=d.querySelectorAll('#bw33Panel-sensory .bw33-route');
+  btn.focus();key(btn,'ArrowDown');
+  assert.equal(d.activeElement,links[0]);
+  key(d.activeElement,'End');assert.equal(d.activeElement,links[links.length-1]);
+  key(d.activeElement,'Escape');assert.equal(d.activeElement,btn);
+  assert.equal(btn.getAttribute('aria-expanded'),'false');
+  w.close();
+});
+check('menu finder ranks Korean task names, filters permissions and isolates pins',()=>{
+  for(const role of ['owner','teacher']){
+    const {w,d,allowed,state}=fixture(role);
+    const mount=d.createElement('nav');mount.id='bw57WorkspaceNav';
+    d.getElementById('pageBody').before(mount);
+    w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+    w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+    w.eval(read('assets/js/staff-workspace-v57.js'));
+    w.BW57Workspace.setUser({...state.user,permissions:{read:Object.fromEntries([...allowed].map(k=>[k,true]))}});
+    w.eval(read('assets/js/staff-wonder-v60.js'));
+    d.getElementById('bw33SearchToggle').click();
+    const search=d.querySelector('.bw60-dialog input');
+    const results=value=>{
+      search.value=value;search.dispatchEvent(new w.Event('input',{bubbles:true}));
+      return Array.from(d.querySelectorAll('.bw60-result strong'),n=>n.textContent);
+    };
+    assert.equal(results('ㅊㄱ')[0],'출결 체크');
+    assert.equal(results('출결체크')[0],'출결 체크');
+    d.querySelector('.bw60-pin').click();
+    assert.deepEqual(Array.from(d.querySelectorAll('.bw60-quick-link'),a=>a.textContent),['출결 체크']);
+    assert.equal(results('직원급여').includes('직원 급여'),role==='owner');
+    w.close();
+  }
+});
 console.log(JSON.stringify({suite:'V41 staff top categories, four-color palette and Korean copy',passed:checks}));

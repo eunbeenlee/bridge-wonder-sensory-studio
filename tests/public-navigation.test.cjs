@@ -32,6 +32,15 @@ for(const name of pages){
    }
  }
 }
+for(const path of ['/','/sensory-studio/']){
+ const d=nav.get(path).window.document;
+ assert.equal(d.querySelector('.bw-map-link').hash,'#directions');
+ assert.equal(d.querySelector('.bw-copy').getAttribute('data-copy-address'),
+   nav.get('/sensory-studio/visit/').window.document.querySelector('[data-copy-address]').getAttribute('data-copy-address'));
+ assert.equal(d.querySelectorAll('.copy-feedback[role=status]').length,1);
+}
+const shortcuts=nav.get('/sensory-studio/').window.document.querySelectorAll('.hero-tags a');
+assert.deepEqual(Array.from(shortcuts,a=>a.hash),['#age-guide','#family','#class-flow']);
 let links=0;
 for(const [name,app] of nav){
  for(const a of app.window.document.querySelectorAll('a[href]')){

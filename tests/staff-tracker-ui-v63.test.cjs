@@ -28,6 +28,7 @@ async function run(){
     throw Error(m);
   }};
   await w.BW63Tracker.mount(main,ctx);
+  assert.equal($('[data-layout="grid"]').getAttribute('aria-pressed'),'true');
   assert(!main.querySelector('svg'));assert.equal(d.querySelectorAll('[data-row]').length,1);
   $('[data-view="1"]').click();assert(!$('.t63-warn'));
   $('[data-channel="인스타그램"]').click();assert(!$('[data-row]'));
@@ -58,6 +59,51 @@ async function run(){
   assert($('#existing'));$('[data-view="1"]').click();await tick();
   assert.match($('[data-incoming]').textContent,/당근/);
   assert(!$('[data-new]'));
+
+  // A phone opens cards; manual layout, query and sort survive view updates.
+  let compact=true;
+  w.matchMedia=()=>({matches:compact});
+  const mobileRows=Array.from({length:32},(_,i)=>({
+    ...records[0],row:i+6,v:v.map((s,k)=>k===10&&i===0?'예약 확정':s)
+  }));
+  await w.BW63Tracker.mount(main,{...ctx,initialTable:{records:mobileRows,sources,summary,at:'2026-12-16'}});
+  const pressed=q=>$(q).getAttribute('aria-pressed')==='true';
+  const set=(key,value)=>{
+    const el=$('[data-filter="'+key+'"]');el.value=value;
+    el.dispatchEvent(new w.Event(el.tagName==='INPUT'?'input':'change'));
+  };
+  assert(pressed('[data-layout="card"]')&&pressed('[data-stat="0"]'));
+  assert.equal($('.t63-row a').getAttribute('href'),'tel:01000000000');
+  assert(!$('.g67'));assert(!main.querySelector('svg'));
+  set('sort','이름순');
+  $('[data-stat="1"]').click();
+  assert(pressed('[data-stat="1"]'));
+  assert.equal(d.querySelectorAll('.t63-row').length,1);
+  assert.equal($('[data-filter="sort"]').value,'이름순');
+  assert.equal($('[data-tune]').getAttribute('aria-expanded'),'false');
+  assert($('.t63-filter.has-filters'));assert.equal($('#t63-selected').textContent,'예약 확정');
+  $('[data-tune]').click();set('source','당근');$('[data-tune]').click();
+  assert(!$('.t63-filter.t66-open'));
+  assert.equal($('#t63-selected').textContent,'당근 · 예약 확정');
+  assert(!$('[data-stat][aria-pressed="true"]'));
+  $('[data-clear]').click();
+  assert(!$('.t63-filter.has-filters'));assert(pressed('[data-stat="0"]'));
+  assert.equal($('[data-filter="sort"]').value,'시트 순서');
+  set('q','가상학생');
+  assert(!$('[data-stat][aria-pressed="true"]'));
+  assert(!$('#t63-selected').textContent);
+  $('[data-layout="grid"]').click();
+  assert.equal($('[data-filter="q"]').value,'가상학생');
+  $('.g67').scrollLeft=210;
+  $('[data-more]').click();
+  assert.equal(d.activeElement.dataset.row,'36');
+  assert.equal($('.g67').scrollLeft,210);
+  $('[data-insert]').click();
+  compact=false;w.dispatchEvent(new w.Event('resize'));
+  assert($('.g67-edit'));assert($('[data-layout="card"]').disabled);
+  $('[data-undo]').click();assert(!guard);
+  assert(pressed('[data-layout="grid"]'));
+  assert.equal(w.localStorage.length+w.sessionStorage.length,0);
   dom.window.close();
   console.log('PASS student views, summary drill-down, date math, escaping, save guard, read-only role and disconnected workbook fallback');
 }

@@ -1,0 +1,147 @@
+/* Student workspace only. Keep the original status and schedule colours. */
+#workspace .bw63 .t63-cards {
+  align-items: stretch;
+}
+#workspace .bw63 [data-stat][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #28634e;
+}
+#workspace .bw63 .t63-filter.has-filters [data-tune] {
+  background: #e3efe2;
+  border-color: #28634e;
+  color: #215339;
+}
+#workspace .bw63 #t63-selected {
+  display: none;
+}
+#workspace .bw63 .t63-row:focus-within {
+  background: #f2f7f1;
+  box-shadow: inset 3px 0 #28634e;
+}
+#workspace .bw63 .g67 tbody tr:is(:hover, :focus-within) td {
+  border-bottom-color: #87a99b;
+}
+#workspace .bw63 .g67 tbody tr:is(:hover, :focus-within) td:first-child {
+  box-shadow: inset 3px 0 #28634e;
+}
+#workspace .bw63 .g67 tbody tr:not(.g67-edit, .g67-saved, .t66-wait):focus-within {
+  --row: #e8f3ea;
+}
+#workspace .bw63 .g67 :focus-visible {
+  outline-offset: -2px;
+}
+#workspace .bw63 .g67-status {
+  top: calc(var(--bw-staff-nav-height, 60px) + 4px);
+}
+@media (hover: hover) {
+  #workspace .bw63 .t63-row:hover {
+    background: #f2f7f1;
+  }
+}
+@media (max-width: 950px) {
+  #workspace .bw63 .g67-status {
+    top: calc(var(--bw-staff-nav-height, 104px) + 4px);
+  }
+}
+@media (max-width: 760px) {
+  /* Keep the applied criteria and reset within reach with the filters closed. */
+  #workspace .bw63 .t63-filter.has-filters:not(.t66-open) #t63-selected {
+    display: block;
+    grid-column: 1 / 4;
+    padding: 7px 10px;
+    color: #215339;
+    background: #edf4ef;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  #workspace .bw63 .t63-filter.has-filters:not(.t66-open) #t63-selected:empty {
+    display: none;
+  }
+  #workspace .bw63 .t63-filter.has-filters:not(.t66-open) [data-clear] {
+    display: block;
+    grid-column: 4;
+    font-size: 14px;
+    padding-inline: 0;
+  }
+  #workspace .bw63 .t63-tabs button,
+  #workspace .bw63 .t63-filter :is(input, button, select),
+  #workspace .bw63 .t66-switch :is(button, select, .t66-blank),
+  #workspace .bw63 .t63-row .t63-actions button,
+  #workspace .bw63 .g67-tools :is([data-jump], [data-insert]),
+  #workspace .bw63 .g67-status button,
+  #workspace .bw63 .g67 :is(.g67-cell, button[data-row], input, select, textarea) {
+    min-height: 44px;
+  }
+  #workspace .bw63 .t63-tabs button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #workspace .bw63 .t66-switch [data-layout] {
+    min-width: 44px;
+  }
+  #workspace .bw63 .t66-switch .t66-blank {
+    display: grid;
+    place-items: center;
+  }
+  #workspace .bw63 .t66-switch .t66-blank[hidden] { display: none; }
+  #workspace .bw63 .t63-row {
+    padding: 14px 6px;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 15px;
+  }
+  #workspace .bw63 .t63-row small {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  #workspace .bw63 .t63-row a[href^="tel:"] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: -8px;
+    max-width: 100%;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  #workspace .bw63 .t63-row .t63-actions button {
+    margin: 0;
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  #workspace .bw63 .t63-cards button span {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  #workspace .bw63 .t63-cards strong {
+    overflow-wrap: anywhere;
+  }
+  #workspace .bw63 .g67-jumps {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+  }
+  #workspace .bw63 .g67-jumps button {
+    flex: auto;
+  }
+}
+@media (max-width: 480px) {
+  #workspace .bw63 .t63-cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  #workspace .bw63 .t63-cards button {
+    grid-column: span 2;
+    min-height: 56px;
+    padding: 6px 3px;
+  }
+  #workspace .bw63 .t63-cards button:nth-child(n+4) {
+    grid-column: span 3;
+  }
+  #workspace .bw63 .t63-cards button strong { margin-top: 2px; }
+}
+@media (max-width: 380px) {
+  #workspace .bw63 .t63-row {
+    padding-inline: 4px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+  #workspace .bw63 .g67-tools [data-insert] { flex: 1 1 100%; }
+}

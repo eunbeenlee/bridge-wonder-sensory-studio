@@ -47,7 +47,9 @@
       [['학생 관리',0],['정규생 DB',2],...(window.BWWeekly?[['주간 시간표',4]]:[]),['체험 일정',3],['유입 현황',1]].map(([x,i])=>'<button type="button" data-view="'+i+'">'+x+'</button>').join('')+
       '</div><div class="t63-body"></div></div>';
     const wrap=root.querySelector('.bw63'),body=wrap.querySelector('.t63-body'),$=s=>body.querySelector(s);
-    let planner=null,tableMode=true,visible=[],load=null,roster=null,rosterAt=0;
+    // Choose once. Rotation and the on-screen keyboard must not reset an edit.
+    const compact=Boolean(window.matchMedia?.('(max-width: 760px)')?.matches);
+    let planner=null,tableMode=!compact,visible=[],load=null,roster=null,rosterAt=0;
     const getData=()=>load||(load=ctx.call('staff63StudentList',ctx.token).finally(()=>{load=null}));
     const record=id=>data?.records.find(r=>r.row===Number(id));
     const supportsContacts=()=>data?.contactFields?.join('|')===channels.join('|');
@@ -201,8 +203,10 @@
         data=null;$('button').onclick=()=>show(index);
       }
     }
-    function applyFilters(f={}){
-      filter=f;take=30;pick(0);render();
+    const statFilters=[{}, {trial:'예약 확정'},{trial:'참석'},{reg:'등록'},{time:'연락 예정·지연'}];
+    const facets=['source','trial','reg','time','network'];
+    function applyFilters(f){
+      filter=f?{sort:filter.sort,...f}:{sort:'시트 순서'};take=30;pick(0);render();
     }
     const category=v=>data.sources.includes(v[3])?v[3]:'경로 미입력 등';
     function render(){
@@ -213,7 +217,11 @@
         '<div class="t63-cards">'+['전체 학생','예약 확정','체험 참석','정규 등록','오늘까지 연락'].map((s,i)=>'<button type="button" data-stat="'+i+'"><span>'+s+'</span><strong>'+(i===4?follow:metrics[i])+'<small>명</small></strong></button>').join('')+'</div><section class="t63-box" id="t63-main"></section>';
       $('[data-refresh]').onclick=()=>show(active,null,true);
       if(ctx.edit)$('[data-new]').onclick=()=>editor();
-      body.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>applyFilters([{}, {trial:'예약 확정'},{trial:'참석'},{reg:'등록'},{time:'연락 예정·지연'}][+b.dataset.stat]));
+      body.querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>{
+        const index=Number(b.dataset.stat);
+        applyFilters(statFilters[index]);
+        $('[data-stat="'+index+'"]').focus({preventScroll:true});
+      });
       if(active===1)summary();else if(active===3)schedule();else list();
     }
     function schedule(){
@@ -274,12 +282,12 @@
       const context=filter.slot?'체험 일정 · '+filter.slot:filter.month?'최초 문의 · '+filter.month:'';
       $('#t63-main').innerHTML=(context?'<div class="t63-head"><strong>'+safe(context)+'</strong><button type="button" class="t63-light" data-back>← '+(filter.slot?'체험 일정':'유입 현황')+'</button></div>':'')+
         '<div class="t63-filter"><input type="search" aria-label="학생, 보호자, 전화번호, 정규반, 채널 ID 검색" placeholder="이름, 전화번호, 채널 ID, 정규반" value="'+safe(filter.q)+'" data-filter="q">'+
-        '<button class="t63-light" data-tune type="button" aria-expanded="false">필터</button>'+
+        '<button class="t63-light" data-tune type="button" aria-expanded="false" aria-describedby="t63-selected">필터</button>'+
         select('source',[...data.sources,'경로 미입력 등'],'모든 유입경로')+
         select('trial',choices(10,trial),'모든 체험 상태')+select('reg',choices(11,enrolled),'정규 등록 전체')+
         select('time',['연락 예정·지연','오늘 체험','예정된 체험'],'모든 일정')+
         select('network',channels,'연락 채널 전체')+
-        '<button type="button" data-clear>초기화</button></div>'+
+        '<span id="t63-selected"></span><button type="button" data-clear>초기화</button></div>'+
         '<div class="t63-head"><strong data-result role="status"></strong><div class="t63-actions t66-switch"><button type="button" data-layout="grid">표</button><button type="button" data-layout="card">카드</button><select aria-label="정렬 순서" data-filter="sort">'+
         options(['체험일순','연락일순','이름순','시트 순서'],filter.sort,'최근 문의순')+'</select>'+
         '<button type="button" data-xlsx class="t63-light">엑셀 저장</button><a class="t66-blank" download="브릿지원더_학생관리표.xlsx" href="/assets/forms/students-v66.xlsx">빈 양식</a></div></div><div data-rows></div>';
@@ -303,9 +311,13 @@
         tools.classList.toggle('t66-open',open);
         adjust.setAttribute('aria-expanded',String(open));adjust.textContent=open?'접기':'필터';
       }
-      showFilters(['source','trial','reg','time','network'].some(k=>filter[k]));
+      showFilters(!compact&&facets.some(k=>filter[k]));
       adjust.onclick=()=>showFilters(!tools.classList.contains('t66-open'));
-      $('[data-clear]').onclick=()=>applyFilters();
+      $('[data-clear]').onclick=()=>{
+        const restore=document.activeElement?.matches(':focus-visible');
+        applyFilters();
+        if(restore)$('[data-filter="q"]').focus({preventScroll:true});
+      };
       if($('[data-back]'))$('[data-back]').onclick=()=>show(filter.slot?3:1);
       body.querySelectorAll('[data-filter]').forEach(el=>el.addEventListener(el.tagName==='INPUT'?'input':'change',()=>{filter[el.dataset.filter]=el.value;take=30;draw()}));
       draw();
@@ -320,6 +332,14 @@
       const compare=(a,b)=>Number(!a)-Number(!b)||a.localeCompare(b,'ko');
       rows.sort(({v:a,row:i},{v:b,row:j})=>filter.sort==='시트 순서'?i-j:order===undefined?b[2].localeCompare(a[2])||j-i:compare(a[order],b[order])||(order===7?compare(a[9],b[9]):0));
       visible=rows;
+      // Reflect the exact preset. A combined search is not a global headcount.
+      const chosen=facets.filter(k=>filter[k]);
+      const contextual=Boolean(filter.month||filter.slot);
+      const selected=q||contextual?-1:statFilters.findIndex(f=>
+        Object.keys(f).length===chosen.length&&chosen.every(k=>f[k]===filter[k]));
+      body.querySelectorAll('[data-stat]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.stat===selected)));
+      $('.t63-filter').classList.toggle('has-filters',Boolean(chosen.length||contextual));
+      $('#t63-selected').textContent=chosen.map(k=>filter[k]).join(' · ');
       body.querySelectorAll('[data-layout]').forEach(b=>b.setAttribute('aria-pressed',String(tableMode===(b.dataset.layout==='grid'))));
       $('[data-xlsx]').disabled=!rows.length;
       if(ctx.edit)$('[data-new]').textContent='＋ 체험·상담 추가';
@@ -335,7 +355,18 @@
       body.querySelectorAll('[data-row]').forEach(b=>b.onclick=()=>editor(rows.find(x=>x.row===+b.dataset.row)));
       body.querySelectorAll('[data-enroll]').forEach(b=>b.onclick=()=>show(2,record(b.dataset.enroll)));
       if(tableMode)bindGrid();
-      if($('[data-more]'))$('[data-more]').onclick=()=>{take+=30;draw()};
+      if($('[data-more]'))$('[data-more]').onclick=()=>{
+        const left=$('.g67')?.scrollLeft||0,first=rows[take].row;
+        take+=30;draw();
+        const sheet=$('.g67'),button=$('[data-row="'+Number(first)+'"]');
+        if(sheet){
+          const tr=button?.closest('tr');
+          if(tr)sheet.scrollTop=tr.offsetTop-sheet.querySelector('thead').offsetHeight;
+        }
+        button?.focus({preventScroll:true});
+        button?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+        if(sheet)sheet.scrollLeft=left;
+      };
     }
     // One active edit at a time. Rows are identified by their original row and revision,
     // never by the search result position. Only acknowledged data feeds other tabs.
